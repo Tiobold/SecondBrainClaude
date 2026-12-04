@@ -1,20 +1,20 @@
 # Video script / storyboard — "Obsidian as a Second Brain for Claude"
 
-Ten scenes. Each scene = one slide (`docs/video/slides/sceneNN.html`) + one
-narration block (`docs/video/audio/sceneNN.wav`, generated offline with
-`espeak-ng`). The build script stitches them into
+Twenty-two scenes. Each scene = one slide (`docs/video/slides/sceneNN.html`) +
+one narration block (`docs/video/audio/sceneNN.wav`, generated offline with
+Kokoro's default voice, `af_heart`). The build script stitches them into
 `docs/video/obsidian-second-brain.mp4`, holding each slide on screen for the
-length of its narration.
+length of its narration. `scenes.json` is the source of truth; this file
+mirrors it. Narration may contain `[pause 0.3]` markers (real silence) and
+spells acronyms with spaces ("M C P") so they are read as letters.
 
 ---
 
-### Scene 1 — Title
+### Scene 1 — Obsidian as a Second Brain for Claude
 **Slide:** "Obsidian as a Second Brain for Claude" / "A SecondBrainClaude guide"
 
 **Narration:**
-> Welcome. This is a quick guide to turning Obsidian into a second brain for
-> Claude, so your notes and project context survive across every
-> conversation.
+> Welcome. This is a quick guide to turning Obsidian into a second brain for Claude, so your notes and project context survive across every conversation.
 
 ---
 
@@ -23,9 +23,7 @@ length of its narration.
 edit the same notes · Durable memory across sessions
 
 **Narration:**
-> An Obsidian vault is just a folder of plain markdown files. That makes it a
-> perfect long-term memory for Claude: no lock-in, fully searchable, and
-> linkable with wikilinks.
+> An Obsidian vault is just a folder of plain markdown files. That makes it a perfect long-term memory for Claude: no lock-in, fully searchable, and linkable with wikilinks.
 
 ---
 
@@ -34,21 +32,16 @@ edit the same notes · Durable memory across sessions
 MCP server (structured search)
 
 **Narration:**
-> There are two ways to connect them. Option A, filesystem access, is the
-> simplest: Claude just reads and writes files in your vault folder. Option
-> B adds the Local REST API plugin and the M C P dash obsidian server, for
-> structured search and tag queries.
+> There are two ways to connect them. Option A, filesystem access, is the simplest: Claude just reads and writes files in your vault folder. Option B adds the Local REST A P I plugin and the M C P obsidian server, for structured search and tag queries.
 
 ---
 
-### Scene 4 — Vault structure
+### Scene 4 — Step 1: Vault structure
 **Slide:** folder tree — 00-Inbox, 01-Projects, 02-Areas, 03-Resources,
 04-Archive, Daily, Templates
 
 **Narration:**
-> Start by giving your vault a simple structure. This repo includes a setup
-> script that creates the PARA folders: inbox, projects, areas, resources,
-> and archive, plus a daily notes folder and templates.
+> Start by giving your vault a simple structure. This repo includes a setup script that creates the PARA folders: inbox, projects, areas, resources, and archive, plus a daily notes folder and templates.
 
 ---
 
@@ -56,19 +49,16 @@ MCP server (structured search)
 **Slide:** command block — `./scripts/setup-vault.sh ~/ObsidianVaults/SecondBrain`
 
 **Narration:**
-> Run setup-vault dot s h and point it at your vault path. It creates every
-> folder and copies in the note templates automatically.
+> Run setup vault dot S H and point it at your vault path. It creates every folder and copies in the note templates automatically.
 
 ---
 
-### Scene 6 — Option A: filesystem config
+### Scene 6 — Option A: Filesystem access
 **Slide:** JSON snippet — `server-filesystem` entry in
 `claude_desktop_config.json`
 
 **Narration:**
-> For Claude Code, just tell it where your vault lives, it already reads and
-> writes files directly. For Claude Desktop, add the filesystem M C P server
-> to your config, pointed at your vault path.
+> For Claude Code, just tell it where your vault lives, it already reads and writes files directly. For Claude Desktop, add the filesystem M C P server to your config, pointed at your vault path.
 
 ---
 
@@ -77,9 +67,7 @@ MCP server (structured search)
 `obsidian-mcp-server` to your config · Restart Claude
 
 **Narration:**
-> For richer search, install the Local REST API community plugin inside
-> Obsidian, copy its API key, and add obsidian dash M C P dash server to
-> your Claude config with that key.
+> For richer search, install the Local REST A P I community plugin inside Obsidian, copy its A P I key, and add the obsidian M C P server to your Claude config with that key.
 
 ---
 
@@ -88,8 +76,7 @@ MCP server (structured search)
 note in 00-Inbox" · "Search notes tagged project"
 
 **Narration:**
-> Restart Claude, then verify the connection. Ask it to list your vault
-> folders, create a test note, or search notes by tag.
+> Restart Claude, then verify the connection. Ask it to list your vault folders, create a test note, or search notes by tag.
 
 ---
 
@@ -97,7 +84,7 @@ note in 00-Inbox" · "Search notes tagged project"
 **Slide:** bullets — About · Current Focus · Open Threads · Decisions Log
 
 **Narration:**
-> The piece that makes it a second brain across sessions is a small context layer. Four files in Meta slash Claude Context: About, Current Focus, Open Threads, and a Decisions Log. Claude reads them before it responds, and updates them when a session produces a decision. In Claude Code, a one line pointer in your vault's CLAUDE dot M D wires that up for you.
+> The piece that makes it a second brain across sessions is a small context layer. Four files in Meta slash Claude Context: About, Current Focus, Open Threads, and a Decisions Log. Claude reads them before it responds, and updates them when a session produces a decision. In Claude Code, a one line pointer in your vault's Claude dot M D wires that up for you.
 
 ---
 
@@ -107,7 +94,7 @@ md-confluence, md-jira · daily-sync, weekly-wrap-up (scheduled) ·
 weekly-slack-update
 
 **Narration:**
-> The repo also ships Claude Code skills. Meeting prep and Teams meeting notes turn your calendar into briefings and summaries. Person notes keeps one profile per colleague. Markdown to Confluence and Jira moves notes in and out of your tickets and pages. Daily sync and weekly wrap up are built to run on a schedule. And the weekly Slack update drafts a summary for you to approve before anything is sent.
+> The repo also ships Claude Code skills. Meeting prep and Teams meeting notes turn your calendar into briefings and summaries. Person notes keeps one profile per colleague. Markdown to Confluence and Jira moves notes in and out of your tickets and pages. Daily sync and weekly wrap up are built to run on a schedule, and personal sync files your own chats and mail without ever replying. And the weekly Slack update drafts a summary for you to approve before anything is sent.
 
 ---
 
@@ -151,22 +138,59 @@ weekly-slack-update
 
 ---
 
-### Scene 16 — Suggested workflow
-**Slide:** bullets — Capture fast into the inbox · Log session summaries in
-the daily note · Link related notes instead of repeating context
+### Scene 16 — The personal sync
+**Slide:** bullets — A second, personal Claude with its own login · WhatsApp and Telegram 1:1s, Gmail, Calendar · Runs every evening, unattended · Reads and files, never sends · Personal notes kept apart from work notes
 
 **Narration:**
-> For day to day use: capture fast into the inbox, ask Claude to log session
-> summaries into today's daily note, and link related notes instead of
-> repeating context.
+> The work side has a twin for your private life. A second Claude, logged in with your personal account, runs every evening on its own. It reads your WhatsApp and Telegram one to one chats, your personal email and your calendar, and files what matters into the vault. It reads and files. It never sends. And everything personal goes into separate personal notes, so your work files stay safe to share.
 
 ---
 
-### Scene 17 — Get started
-**Slide:** "SecondBrainClaude" repo · README.md · scripts/setup-all.sh · templates/ · .claude/skills/
+### Scene 17 — On a schedule: the personal sync
+**Slide:** Scheduled-run simulation — banner: 20:04 daily, `claude -p "$(cat prompt.md)" --settings permissions.json` · Read WhatsApp: 5 chats · Transcribe voice note 0:42 (local) · View photo: concert tickets · Read Gmail: 2 threads · Create Calendar: Dinner with Sam (TBC) · Edit Open Threads - Personal.md · report ends "Nothing was sent"
 
 **Narration:**
-> Everything shown here, the setup scripts, the templates, the skills, and the example config, is in the Second Brain Claude repo. Check the README to get started.
+> Here is a nightly run. It reads five chats, transcribes a voice note, and looks at a photo of two concert tickets. It checks the inbox, puts a dinner on the calendar marked to be confirmed, and logs the decisions it found: the Lisbon flights, and who collects the tickets. Then a short report. What it wrote, what it skipped, and the line that matters most: nothing was sent.
+
+---
+
+### Scene 18 — Voice notes and photos, locally
+**Slide:** two columns — Voice notes: Transcribed by Whisper on your own machine. The audio never leaves it; only the text reaches Claude. · Photos: Opened only when they may carry a plan, a date or a document, and shown to Claude inline.
+
+**Narration:**
+> Voice notes are where plans actually get made, so the sync listens to them. They are transcribed by Whisper on your own computer. The audio never leaves it; only the text does. Photos are opened only when they might hold a plan, a date or a document, like a ticket or a booking.
+
+---
+
+### Scene 19 — Safe by design
+**Slide:** bullets — 127 send and delete tools blocked for the nightly run · Blocked tools are removed, not just discouraged · Your own sessions can still send when you ask · doctor checks the bridge, sessions and last run · docs/personal-sync-privacy.md: what goes where
+
+**Narration:**
+> Reading someone's messages unattended needs real guardrails, not just a polite instruction. The nightly run blocks every tool that could send, reply, react, delete, or mark a message as read. A hundred and twenty seven of them. Blocked tools are removed from the run entirely, so they cannot be called by mistake. Your own sessions are not affected. A doctor script checks that everything is healthy, and a privacy page explains exactly what stays on your machine.
+
+---
+
+### Scene 20 — One command, Mac or Windows
+**Slide:** code — setup-all on macOS (`--personal-sync`) and Windows (`-PersonalSync`), then `doctor.sh`
+
+**Narration:**
+> Setting it up is one command, on a Mac or on Windows. It installs what is missing, links WhatsApp and Telegram, and schedules the nightly run. At the end it lists the few steps only you can do, like scanning the WhatsApp code with your phone. Later, run doctor to check everything is still healthy.
+
+---
+
+### Scene 21 — Suggested workflow
+**Slide:** bullets — Capture fast into the inbox · Log session summaries in the daily note · Link related notes instead of repeating context · Agree on a small, consistent tag vocabulary
+
+**Narration:**
+> For day to day use: capture fast into the inbox, ask Claude to log session summaries into today's daily note, and link related notes instead of repeating context.
+
+---
+
+### Scene 22 — Get started
+**Slide:** "SecondBrainClaude" repo · README.md · scripts/setup-all.sh  ·  setup-all.ps1 · integrations/personal-sync/ · .claude/skills/
+
+**Narration:**
+> Everything shown here, the setup scripts for Mac and Windows, the personal sync, the templates and the skills, is in the Second Brain Claude repo. Check the read me to get started.
 
 ---
 
@@ -176,7 +200,7 @@ the daily note · Link related notes instead of repeating context
 ./scripts/install-video-deps.sh               # once: .venv + node/ffmpeg/Chrome checks
 docs/video/build.sh                           # slides -> PNGs -> narration -> MP4
 docs/video/build.sh --skip-audio              # reuse existing audio/*.wav
-docs/video/gen_audio.sh kokoro bf_emma 1.0    # regenerate audio only, other voice/speed
+docs/video/gen_audio.sh kokoro af_heart 1.0   # regenerate audio only (default voice; try bf_emma, am_michael...)
 ```
 
 Regenerates slide PNGs (headless Chromium), narration WAVs, and re-muxes the

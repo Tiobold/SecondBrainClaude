@@ -26,7 +26,7 @@
     "colA_body": "Filesystem access\n\nSimplest setup\nClaude reads/writes vault files directly",
     "colB_title": "Option B",
     "colB_body": "Local REST API + MCP server\n\nStructured search\nTag & frontmatter queries",
-    "narration": "There are two ways to connect them. Option A, filesystem access, is the simplest: Claude just reads and writes files in your vault folder. Option B adds the Local REST API plugin and the M C P dash obsidian server, for structured search and tag queries."
+    "narration": "There are two ways to connect them. Option A, filesystem access, is the simplest: Claude just reads and writes files in your vault folder. Option B adds the Local REST A P I plugin and the M C P obsidian server, for structured search and tag queries."
   },
   {
     "id": "scene04",
@@ -48,7 +48,7 @@
     "kind": "code",
     "title": "Run the setup script",
     "code": "./scripts/setup-vault.sh ~/ObsidianVaults/SecondBrain",
-    "narration": "Run setup-vault dot s h and point it at your vault path. It creates every folder and copies in the note templates automatically."
+    "narration": "Run setup vault dot S H and point it at your vault path. It creates every folder and copies in the note templates automatically."
   },
   {
     "id": "scene06",
@@ -67,7 +67,7 @@
       "Add obsidian-mcp-server to your Claude config",
       "Restart Claude"
     ],
-    "narration": "For richer search, install the Local REST API community plugin inside Obsidian, copy its API key, and add obsidian dash M C P dash server to your Claude config with that key."
+    "narration": "For richer search, install the Local REST A P I community plugin inside Obsidian, copy its A P I key, and add the obsidian M C P server to your Claude config with that key."
   },
   {
     "id": "scene08",
@@ -90,7 +90,7 @@
       "Open Threads: unresolved questions",
       "Decisions Log: what you settled, and why"
     ],
-    "narration": "The piece that makes it a second brain across sessions is a small context layer. Four files in Meta slash Claude Context: About, Current Focus, Open Threads, and a Decisions Log. Claude reads them before it responds, and updates them when a session produces a decision. In Claude Code, a one line pointer in your vault's CLAUDE dot M D wires that up for you."
+    "narration": "The piece that makes it a second brain across sessions is a small context layer. Four files in Meta slash Claude Context: About, Current Focus, Open Threads, and a Decisions Log. Claude reads them before it responds, and updates them when a session produces a decision. In Claude Code, a one line pointer in your vault's Claude dot M D wires that up for you."
   },
   {
     "id": "scene10",
@@ -101,9 +101,10 @@
       "person-notes: one note per person",
       "md-confluence, md-jira",
       "daily-sync, weekly-wrap-up: scheduled",
+      "personal-sync: your own chats, read-only",
       "weekly-slack-update: draft, then approve"
     ],
-    "narration": "The repo also ships Claude Code skills. Meeting prep and Teams meeting notes turn your calendar into briefings and summaries. Person notes keeps one profile per colleague. Markdown to Confluence and Jira moves notes in and out of your tickets and pages. Daily sync and weekly wrap up are built to run on a schedule. And the weekly Slack update drafts a summary for you to approve before anything is sent."
+    "narration": "The repo also ships Claude Code skills. Meeting prep and Teams meeting notes turn your calendar into briefings and summaries. Person notes keeps one profile per colleague. Markdown to Confluence and Jira moves notes in and out of your tickets and pages. Daily sync and weekly wrap up are built to run on a schedule, and personal sync files your own chats and mail without ever replying. And the weekly Slack update drafts a summary for you to approve before anything is sent."
   },
   {
     "id": "scene11",
@@ -298,6 +299,100 @@
   {
     "id": "scene16",
     "kind": "bullets",
+    "title": "The personal sync",
+    "items": [
+      "A second, personal Claude with its own login",
+      "WhatsApp and Telegram 1:1s, Gmail, Calendar",
+      "Runs every evening, unattended",
+      "Reads and files, never sends",
+      "Personal notes kept apart from work notes"
+    ],
+    "narration": "The work side has a twin for your private life. [pause 0.3] A second Claude, logged in with your personal account, runs every evening on its own. It reads your WhatsApp and Telegram one to one chats, your personal email and your calendar, and files what matters into the vault. [pause 0.3] It reads and files. It never sends. And everything personal goes into separate personal notes, so your work files stay safe to share."
+  },
+  {
+    "id": "scene17",
+    "kind": "chat",
+    "title": "On a schedule: the personal sync",
+    "chat": [
+      {
+        "role": "banner",
+        "when": "20:04 daily",
+        "text": "  claude -p \"$(cat prompt.md)\" --settings permissions.json"
+      },
+      {
+        "role": "tools",
+        "items": [
+          {
+            "verb": "Read",
+            "target": "WhatsApp: 5 chats"
+          },
+          {
+            "verb": "Transcribe",
+            "target": "voice note 0:42 (local)"
+          },
+          {
+            "verb": "View",
+            "target": "photo: concert tickets"
+          },
+          {
+            "verb": "Read",
+            "target": "Gmail: 2 threads"
+          },
+          {
+            "verb": "Create",
+            "target": "Calendar: Dinner with Sam (TBC)"
+          },
+          {
+            "verb": "Edit",
+            "target": "Open Threads - Personal.md"
+          }
+        ]
+      },
+      {
+        "role": "note",
+        "file": "Decisions Log - Personal.md",
+        "text": "## 2026-12-04\nBooked the Lisbon flights for 12 to 15 March with Sam.\nAgreed to pick up the concert tickets on Friday."
+      },
+      {
+        "role": "claude",
+        "text": "5 chats, 1 voice note, 2 emails. Logged 2 decisions, 1 open thread, 1 calendar event. Nothing was sent. Telegram skipped: not logged in."
+      }
+    ],
+    "narration": "Here is a nightly run. It reads five chats, transcribes a voice note, and looks at a photo of two concert tickets. It checks the inbox, puts a dinner on the calendar marked to be confirmed, and logs the decisions it found: the Lisbon flights, and who collects the tickets. [pause 0.3] Then a short report. What it wrote, what it skipped, and the line that matters most: nothing was sent."
+  },
+  {
+    "id": "scene18",
+    "kind": "twocol",
+    "title": "Voice notes and photos, locally",
+    "colA_title": "Voice notes",
+    "colA_body": "Transcribed by Whisper on your own machine. The audio never leaves it; only the text reaches Claude.",
+    "colB_title": "Photos",
+    "colB_body": "Opened only when they may carry a plan, a date or a document, and shown to Claude inline.",
+    "narration": "Voice notes are where plans actually get made, so the sync listens to them. [pause 0.2] They are transcribed by Whisper on your own computer. The audio never leaves it; only the text does. Photos are opened only when they might hold a plan, a date or a document, like a ticket or a booking."
+  },
+  {
+    "id": "scene19",
+    "kind": "bullets",
+    "title": "Safe by design",
+    "items": [
+      "127 send and delete tools blocked for the nightly run",
+      "Blocked tools are removed, not just discouraged",
+      "Your own sessions can still send when you ask",
+      "doctor checks the bridge, sessions and last run",
+      "docs/personal-sync-privacy.md: what goes where"
+    ],
+    "narration": "Reading someone's messages unattended needs real guardrails, not just a polite instruction. The nightly run blocks every tool that could send, reply, react, delete, or mark a message as read. A hundred and twenty seven of them. Blocked tools are removed from the run entirely, so they cannot be called by mistake. Your own sessions are not affected. [pause 0.3] A doctor script checks that everything is healthy, and a privacy page explains exactly what stays on your machine."
+  },
+  {
+    "id": "scene20",
+    "kind": "code",
+    "title": "One command, Mac or Windows",
+    "code": "# macOS\n./scripts/setup-all.sh ~/ObsidianVaults/SecondBrain --personal-sync\n\n# Windows (PowerShell)\n.\\scripts\\setup-all.ps1 $HOME\\ObsidianVaults\\SecondBrain -PersonalSync\n\n# later: is everything healthy?\n./scripts/doctor.sh",
+    "narration": "Setting it up is one command, on a Mac or on Windows. It installs what is missing, links WhatsApp and Telegram, and schedules the nightly run. At the end it lists the few steps only you can do, like scanning the WhatsApp code with your phone. Later, run doctor to check everything is still healthy."
+  },
+  {
+    "id": "scene21",
+    "kind": "bullets",
     "title": "Suggested workflow",
     "items": [
       "Capture fast into the inbox",
@@ -308,16 +403,16 @@
     "narration": "For day to day use: capture fast into the inbox, ask Claude to log session summaries into today's daily note, and link related notes instead of repeating context."
   },
   {
-    "id": "scene17",
+    "id": "scene22",
     "kind": "outro",
     "title": "Get started",
     "subtitle": "github.com/Tiobold/SecondBrainClaude",
     "items": [
       "README.md",
-      "scripts/setup-all.sh",
-      "templates/",
+      "scripts/setup-all.sh  ·  setup-all.ps1",
+      "integrations/personal-sync/",
       ".claude/skills/"
     ],
-    "narration": "Everything shown here, the setup scripts, the templates, the skills, and the example config, is in the Second Brain Claude repo. Check the README to get started."
+    "narration": "Everything shown here, the setup scripts for Mac and Windows, the personal sync, the templates and the skills, is in the Second Brain Claude repo. Check the read me to get started."
   }
 ]
