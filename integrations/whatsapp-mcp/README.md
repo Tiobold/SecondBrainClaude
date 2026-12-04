@@ -25,6 +25,10 @@ cd whatsapp-bridge && go mod tidy && go build -o whatsapp-bridge . && cd ..
 cd whatsapp-mcp-server && uv sync && cd ..
 ```
 
+On Windows, clone with `git clone -c core.autocrlf=false ...` so the patch
+applies, and build with cgo: `$env:CGO_ENABLED='1'; go build -o whatsapp-bridge.exe .`
+(needs gcc on `PATH`; see upstream's Windows notes).
+
 Restart the bridge afterwards (if it runs as a launchd agent:
 `launchctl kickstart -k gui/$(id -u)/<your-label>`). Existing sessions usually
 reconnect without a new QR scan. Claude picks up the new tools in its next

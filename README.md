@@ -69,7 +69,8 @@ vault. It installs what is missing (git, uv, go, ffmpeg via Homebrew), asks
 for your name and personal email, and ends with the few steps only you can do
 (scan the WhatsApp QR code, log in to Telegram, `/login` with your personal
 account). It can also run on its own:
-`./scripts/setup-personal-sync.sh ~/ObsidianVaults/SecondBrain`. Details in
+`./scripts/setup-personal-sync.sh ~/ObsidianVaults/SecondBrain`. On
+Windows, run `scripts/setup-personal-sync.ps1` in PowerShell instead. Details in
 [`integrations/personal-sync/`](integrations/personal-sync/README.md).
 
 The sections below explain what each step actually does and how to do it
@@ -416,6 +417,7 @@ write a brief. Four skills (`lt-setup`, `lt-contribute`, `lt-brief`,
 │   ├── setup-all.sh                   # orchestrator: runs everything below
 │   ├── install-video-deps.sh          # venv + deps for rebuilding the video
 │   ├── setup-personal-sync.sh         # optional nightly personal sync (WhatsApp, Telegram, Gmail)
+│   ├── setup-personal-sync.ps1        # the same for Windows (winget + Task Scheduler)
 │   ├── setup-vault.sh                 # creates the PARA vault structure + templates
 │   ├── install-obsidian-plugin.sh     # downloads + enables the Local REST API plugin
 │   ├── configure-claude-desktop.sh    # merges MCP entries into your real Claude Desktop config

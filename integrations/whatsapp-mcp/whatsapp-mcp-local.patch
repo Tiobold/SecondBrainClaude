@@ -270,15 +270,18 @@ index 0000000..4d7d292
 +        "engine": f"faster-whisper ({WHISPER_MODEL}, local)",
 +    }
 diff --git a/whatsapp-mcp-server/whatsapp.py b/whatsapp-mcp-server/whatsapp.py
-index 55ff50a..2845cc1 100644
+index 55ff50a..1e855a6 100644
 --- a/whatsapp-mcp-server/whatsapp.py
 +++ b/whatsapp-mcp-server/whatsapp.py
-@@ -8,8 +8,78 @@ import json
+@@ -8,8 +8,81 @@ import json
  import audio
  
  MESSAGES_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'whatsapp-bridge', 'store', 'messages.db')
 +# whatsmeow's own store: holds the synced address-book names and the LID <-> phone map
 +WHATSAPP_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'whatsapp-bridge', 'store', 'whatsapp.db')
++# Read-only SQLite URI that works on macOS, Linux and Windows (file:///C:/...).
++from pathlib import Path as _Path
++WHATSAPP_DB_RO_URI = _Path(WHATSAPP_DB_PATH).resolve().as_uri() + "?mode=ro"
  WHATSAPP_API_BASE_URL = "http://localhost:8080/api"
  
 +_contact_name_cache: dict = {}
@@ -294,7 +297,7 @@ index 55ff50a..2845cc1 100644
 +        return []
 +    user, server = jid.split('@', 1)
 +    try:
-+        conn = sqlite3.connect(f"file:{WHATSAPP_DB_PATH}?mode=ro", uri=True)
++        conn = sqlite3.connect(WHATSAPP_DB_RO_URI, uri=True)
 +        cur = conn.cursor()
 +        if server == 'lid':
 +            cur.execute("SELECT pn FROM whatsmeow_lid_map WHERE lid = ?", (user,))
@@ -319,7 +322,7 @@ index 55ff50a..2845cc1 100644
 +    name = None
 +    candidates = [jid] + _alternate_jids(jid)
 +    try:
-+        conn = sqlite3.connect(f"file:{WHATSAPP_DB_PATH}?mode=ro", uri=True)
++        conn = sqlite3.connect(WHATSAPP_DB_RO_URI, uri=True)
 +        cur = conn.cursor()
 +        for cand in candidates:
 +            cur.execute("""
@@ -352,7 +355,7 @@ index 55ff50a..2845cc1 100644
  @dataclass
  class Message:
      timestamp: datetime
-@@ -21,6 +91,9 @@ class Message:
+@@ -21,6 +94,9 @@ class Message:
      chat_name: Optional[str] = None
      media_type: Optional[str] = None
  
@@ -362,7 +365,7 @@ index 55ff50a..2845cc1 100644
  @dataclass
  class Chat:
      jid: str
-@@ -30,6 +103,9 @@ class Chat:
+@@ -30,6 +106,9 @@ class Chat:
      last_sender: Optional[str] = None
      last_is_from_me: Optional[bool] = None
  
@@ -372,7 +375,7 @@ index 55ff50a..2845cc1 100644
      @property
      def is_group(self) -> bool:
          """Determine if chat is a group based on JID pattern."""
-@@ -79,10 +155,14 @@ def get_sender_name(sender_jid: str) -> str:
+@@ -79,10 +158,14 @@ def get_sender_name(sender_jid: str) -> str:
              
              result = cursor.fetchone()
          
@@ -391,7 +394,7 @@ index 55ff50a..2845cc1 100644
          
      except sqlite3.Error as e:
          print(f"Database error while getting sender name: {e}")
-@@ -350,9 +430,15 @@ def list_chats(
+@@ -350,9 +433,15 @@ def list_chats(
          params = []
          
          if query:
@@ -409,7 +412,7 @@ index 55ff50a..2845cc1 100644
          if where_clauses:
              query_parts.append("WHERE " + " AND ".join(where_clauses))
              
-@@ -414,15 +500,45 @@ def search_contacts(query: str) -> List[Contact]:
+@@ -414,15 +503,45 @@ def search_contacts(query: str) -> List[Contact]:
          contacts = cursor.fetchall()
          
          result = []
@@ -429,7 +432,7 @@ index 55ff50a..2845cc1 100644
 +        # Also search the synced address book, which holds most real names
 +        chat_jids = {row[0] for row in cursor.execute("SELECT jid FROM chats").fetchall()}
 +        try:
-+            wconn = sqlite3.connect(f"file:{WHATSAPP_DB_PATH}?mode=ro", uri=True)
++            wconn = sqlite3.connect(WHATSAPP_DB_RO_URI, uri=True)
 +            wcur = wconn.cursor()
 +            wcur.execute("""
 +                SELECT DISTINCT their_jid

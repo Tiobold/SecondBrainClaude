@@ -17,9 +17,16 @@ login, own MCP servers, so work and personal data stay apart.
 ./scripts/setup-all.sh ~/ObsidianVaults/SecondBrain --personal-sync
 ```
 
+On **Windows** (PowerShell; uses winget and Task Scheduler):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-personal-sync.ps1 "$env:USERPROFILE\ObsidianVaults\SecondBrain"
+```
+
 Options: `--name`, `--email`, `--api-key`, `--mcp-dir` (default `~/mcp`),
-`--time HH:MM` (default 20:04), `--skip-whatsapp`, `--skip-telegram`. Safe to
-re-run. It also drops a starter
+`--time HH:MM` (default 20:04), `--skip-whatsapp`, `--skip-telegram`; on
+Windows the same as `-Name`, `-Email`, `-ApiKey`, `-McpDir`, `-Time`,
+`-SkipWhatsApp`, `-SkipTelegram`. Safe to re-run. It also drops a starter
 `Meta/Claude Context/Daily Sync Instructions - Personal.md` into the vault
 (from `templates/claude-context/`) unless you already have one.
 
@@ -30,10 +37,25 @@ re-run. It also drops a starter
 | `prompt.md` | The headless prompt. Short: the real procedure lives in the vault note `Meta/Claude Context/Daily Sync Instructions - Personal.md`, so you can change behaviour without touching the machine. |
 | `run.sh` | What launchd runs: `claude -p "$(cat prompt.md)"`, logging to `~/Library/Logs/personal-sync.log`. |
 | `setup.sh` | Installs Claude Code, registers the MCP servers, pre-approves them for headless use, schedules the nightly run. |
+| `run.ps1`, `run-bridge.ps1` | Windows: the nightly run, and a loop that keeps the WhatsApp bridge running (both started by Task Scheduler). Logs in `%LOCALAPPDATA%\SecondBrain\logs`. |
 
 Media support (contact names, local voice-note transcription, images) comes
 from [`../whatsapp-mcp`](../whatsapp-mcp/README.md) and
 [`../telegram-mcp`](../telegram-mcp/README.md).
+
+## Windows notes
+
+- The WhatsApp bridge uses go-sqlite3, which needs **cgo and a C compiler**.
+  The installer adds WinLibs (gcc) through winget and builds with
+  `CGO_ENABLED=1`; if the build fails, install
+  [MSYS2](https://www.msys2.org/) and put its `ucrt64\bin` on `PATH`.
+- whatsapp-mcp is cloned with `core.autocrlf=false` so the patch (LF line
+  endings) applies.
+- The first WhatsApp link opens the bridge in its own window for the QR code;
+  close it once it says *Connected*. After that a hidden logon task keeps it
+  running.
+- Both scheduled tasks run as you, so they only run while you are logged in.
+  The nightly one catches up at next login if the PC was off.
 
 ## Things that bit in practice
 
