@@ -52,6 +52,16 @@ cd SecondBrainClaude
 ./scripts/setup-all.sh ~/ObsidianVaults/SecondBrain
 ```
 
+On Windows, in PowerShell:
+
+```powershell
+git clone https://github.com/Tiobold/SecondBrainClaude.git
+cd SecondBrainClaude
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-all.ps1 "$env:USERPROFILE\ObsidianVaults\SecondBrain"
+```
+
+(same steps; flags `-Desktop`, `-Code`, `-SkipPlugin`, `-ApiKey`, `-PersonalSync`).
+
 This creates the vault, downloads and enables the Local REST API plugin,
 and wires both Claude Desktop and Claude Code — everything sections 1-6
 below do by hand, run for you. It ends with a short checklist of the two
@@ -423,6 +433,7 @@ in and still receiving messages, and Telegram has a session.
 ├── README.md                          # this guide
 ├── requirements.txt                   # Python deps for rebuilding the video
 ├── scripts/
+│   ├── setup-all.ps1                  # the same for Windows (PowerShell)
 │   ├── setup-all.sh                   # orchestrator: runs everything below
 │   ├── install-video-deps.sh          # venv + deps for rebuilding the video
 │   ├── setup-personal-sync.sh         # optional nightly personal sync (WhatsApp, Telegram, Gmail)

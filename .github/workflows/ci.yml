@@ -168,3 +168,31 @@ jobs:
         run: |
           .\scripts\doctor.ps1 -Quick -McpDir (Join-Path $env:RUNNER_TEMP 'mcp')
           if ($LASTEXITCODE -gt 2) { exit 1 } else { exit 0 }
+
+  setup-all-windows:
+    name: setup-all.ps1 smoke test (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run setup-all.ps1
+        shell: powershell
+        run: .\scripts\setup-all.ps1 (Join-Path $env:RUNNER_TEMP 'vault') -ApiKey ci-dummy-key
+      - name: Check what it produced
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = Join-Path $env:RUNNER_TEMP 'vault'
+          foreach ($p in '00-Inbox', '06-People', 'Meta\Claude Context\Open Threads.md', 'Templates\person.md', 'CLAUDE.md', '.obsidian\community-plugins.json') {
+            if (-not (Test-Path (Join-Path $v $p))) { throw "missing $p" }
+          }
+          if (-not (Get-ChildItem (Join-Path $v '.obsidian\plugins') -Recurse -Filter main.js)) { throw 'plugin not staged' }
+          $mcp = Get-Content -Raw (Join-Path $v '.mcp.json') | ConvertFrom-Json
+          if ($mcp.mcpServers.obsidian.env.OBSIDIAN_API_KEY -ne 'ci-dummy-key') { throw '.mcp.json obsidian entry wrong' }
+          $d = Get-Content -Raw (Join-Path $env:APPDATA 'Claude\claude_desktop_config.json') | ConvertFrom-Json
+          if (-not $d.mcpServers.'obsidian-vault') { throw 'desktop config missing obsidian-vault' }
+          if ([IO.File]::ReadAllBytes((Join-Path $v '.mcp.json'))[0] -eq 0xEF) { throw '.mcp.json has a BOM' }
+      - name: Re-run is safe (keeps files, backs up configs)
+        shell: powershell
+        run: |
+          .\scripts\setup-all.ps1 (Join-Path $env:RUNNER_TEMP 'vault') -ApiKey ci-dummy-key -SkipPlugin
+          if (-not (Get-ChildItem (Join-Path $env:RUNNER_TEMP 'vault') -Filter '.mcp.json.bak-*' -Force)) { throw 'no backup made on re-run' }
