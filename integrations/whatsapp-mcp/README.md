@@ -12,6 +12,17 @@ into the vault:
 | **Media download fix** (bridge) | Upstream strips the query string from the media direct path, which drops the signed `oh`/`oe` parameters, so every download fails with HTTP 403. |
 | **whatsmeow bump** (bridge) | Older whatsmeow builds get `Client outdated (405)` and fall back to asking for a QR scan. The patch moves to a December 2026 build and adds the `context.Context` arguments the newer API needs. |
 
+## Upstream status
+
+Upstream has had no commits since July 2025, and the same fixes already wait
+there as open pull requests, for example
+[#361](https://github.com/lharries/whatsapp-mcp/pull/361) (media 403),
+[#307](https://github.com/lharries/whatsapp-mcp/pull/307) (405, 403 and LID
+contact lookup) and [#191](https://github.com/lharries/whatsapp-mcp/pull/191)
+(LID phone numbers), so this repo carries a patch rather than adding another
+duplicate PR. CI applies it to upstream's HEAD every week; if upstream merges
+an equivalent fix, that check is where it will show.
+
 ## Apply
 
 ```bash

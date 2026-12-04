@@ -1,0 +1,6 @@
+# The WhatsApp patch must stay byte-exact: Git for Windows' default
+# core.autocrlf=true would otherwise give it CRLF endings and `git apply` fails.
+*.patch -text
+# Shell and Python scripts must keep LF to run under bash / WSL / Git Bash.
+*.sh  text eol=lf
+*.py  text eol=lf
