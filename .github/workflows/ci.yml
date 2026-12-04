@@ -122,7 +122,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run setup-personal-sync.sh (no WhatsApp/Telegram: they need a phone)
+      - name: Run setup-personal-sync.sh (WhatsApp and Telegram skipped, they need a phone)
         run: |
           mkdir -p "$RUNNER_TEMP/vault"
           ./scripts/setup-personal-sync.sh "$RUNNER_TEMP/vault" --skip-whatsapp --skip-telegram \
@@ -137,7 +137,7 @@ jobs:
           grep -q -- "--settings permissions.json" "$RUNNER_TEMP/mcp/personal-sync/run.sh"
           grep -q '"obsidian"' "$HOME/.claude-personal/.claude.json"
           ls ~/Library/LaunchAgents/*personal-sync*.plist
-      - name: doctor runs (failures expected on a CI box; it must not crash)
+      - name: doctor runs (failures expected on a CI box, it must not crash)
         run: ./scripts/doctor.sh --quick --mcp-dir "$RUNNER_TEMP/mcp" || [ $? -le 2 ]
 
   install-windows:
@@ -145,7 +145,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run setup-personal-sync.ps1 (no WhatsApp/Telegram: they need a phone)
+      - name: Run setup-personal-sync.ps1 (WhatsApp and Telegram skipped, they need a phone)
         shell: powershell
         run: |
           $vault = Join-Path $env:RUNNER_TEMP 'vault'; New-Item -ItemType Directory -Force $vault | Out-Null
@@ -163,7 +163,7 @@ jobs:
           $cj = Join-Path $env:USERPROFILE '.claude-personal\.claude.json'
           if (-not (Select-String -Quiet '"obsidian"' $cj)) { throw 'obsidian server not registered' }
           Get-ScheduledTask -TaskName 'SecondBrain personal sync' | Format-List TaskName, State
-      - name: doctor runs (failures expected on a CI box; it must not crash)
+      - name: doctor runs (failures expected on a CI box, it must not crash)
         shell: powershell
         run: |
           .\scripts\doctor.ps1 -Quick -McpDir (Join-Path $env:RUNNER_TEMP 'mcp')
