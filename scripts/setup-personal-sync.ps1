@@ -153,7 +153,7 @@ Write-Host "$($Status['Vault instructions']): $Note"
 # --- 5. Sync folder, prompt ------------------------------------------------
 Write-Host ''
 Write-Host '== 5/6: personal sync folder =='
-Copy-Item (Join-Path $RepoDir 'integrations\personal-sync\run.ps1') $SyncDir -Force
+Copy-Item (Join-Path $RepoDir 'integrations\personal-sync\run.ps1'), (Join-Path $RepoDir 'integrations\personal-sync\permissions.json') $SyncDir -Force
 $PromptPath = Join-Path $SyncDir 'prompt.md'
 if (-not (Test-Path $PromptPath)) {
     if (-not $Name)  { $Name  = Ask 'Your name (for the sync prompt)' }
@@ -188,19 +188,9 @@ if (-not $ApiKey) {
     # Server name before the -e flags: -e is variadic.
     if (-not $SkipTelegram) { claude mcp add -s user telegram-mcp -e TELEGRAM_SESSION_LOCK=shared -e TELEGRAM_TRANSCRIBE_ENGINE=whisper '--' $Uv --directory (Join-Path $McpDir 'telegram-mcp') run main.py }
 
-    # Pre-approve every server: a headless run has nobody to click "allow".
-    $sp = Join-Path $ConfigDir 'settings.json'
-    $cfg = if (Test-Path $sp) { Get-Content -Raw $sp | ConvertFrom-Json } else { New-Object psobject }
-    if (-not $cfg.PSObject.Properties['permissions']) { $cfg | Add-Member -NotePropertyName permissions -NotePropertyValue (New-Object psobject) }
-    if (-not $cfg.permissions.PSObject.Properties['allow']) { $cfg.permissions | Add-Member -NotePropertyName allow -NotePropertyValue @() }
-    $allow = New-Object System.Collections.Generic.List[string]
-    foreach ($r in @($cfg.permissions.allow)) { if ($r) { $allow.Add([string]$r) } }
-    foreach ($r in 'mcp__obsidian', 'mcp__whatsapp', 'mcp__telegram-mcp', 'mcp__claude_ai_Gmail', 'mcp__claude_ai_Google_Calendar', 'mcp__claude_ai_Notion') {
-        if (-not $allow.Contains($r)) { $allow.Add($r) }
-    }
-    $cfg.permissions.allow = $allow.ToArray()
-    [IO.File]::WriteAllText($sp, ($cfg | ConvertTo-Json -Depth 20), $Utf8)
-    Write-Host "allow: $($allow -join ', ')"
+    # run.ps1 passes permissions.json with --settings: it pre-approves the six
+    # servers for the headless run and denies every send/reply/delete tool.
+    Write-Host "using $SyncDir\permissions.json"
 
     $task = 'SecondBrain personal sync'
     $at = [datetime]::ParseExact($Time, 'HH:mm', $null)

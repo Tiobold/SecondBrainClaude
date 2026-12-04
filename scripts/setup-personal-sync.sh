@@ -157,7 +157,8 @@ echo "$STATUS_NOTE: $NOTE"
 echo ""
 echo "== 5/6: personal sync folder =="
 mkdir -p "$SYNC_DIR"
-cp "$REPO_DIR/integrations/personal-sync/run.sh" "$REPO_DIR/integrations/personal-sync/setup.sh" "$SYNC_DIR/"
+cp "$REPO_DIR/integrations/personal-sync/run.sh" "$REPO_DIR/integrations/personal-sync/setup.sh" \
+   "$REPO_DIR/integrations/personal-sync/permissions.json" "$SYNC_DIR/"
 if [ ! -f "$SYNC_DIR/prompt.md" ]; then
   [ -n "$NAME" ] || ask NAME "Your name (for the sync prompt): "
   [ -n "$EMAIL" ] || ask EMAIL "Personal Gmail address: "

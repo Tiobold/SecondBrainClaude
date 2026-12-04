@@ -15,5 +15,6 @@ $log = Join-Path $logDir 'personal-sync.log'
 Set-Location $PSScriptRoot
 "=== $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" | Add-Content -Encoding utf8 $log
 $prompt = Get-Content -Raw -Encoding utf8 (Join-Path $PSScriptRoot 'prompt.md')
-& claude -p $prompt --output-format text *>&1 | Add-Content -Encoding utf8 $log
+# permissions.json blocks every send/reply/delete tool for this run only.
+& claude -p $prompt --settings (Join-Path $PSScriptRoot 'permissions.json') --output-format text *>&1 | Add-Content -Encoding utf8 $log
 "=== exit $LASTEXITCODE" | Add-Content -Encoding utf8 $log

@@ -36,20 +36,14 @@ fi
 [ "$DO_TELEGRAM" = 1 ] && claude mcp add -s user telegram-mcp -e TELEGRAM_SESSION_LOCK=shared -e TELEGRAM_TRANSCRIBE_ENGINE=whisper \
   -- "$(command -v uv)" --directory "$MCP_DIR/telegram-mcp" run main.py
 
-echo "== 3. Pre-approve the servers for headless runs"
-# Without these the unattended run cannot call them: there is nobody to approve.
-# Gmail, Calendar and Notion are claude.ai connectors; connect them once in an
+echo "== 3. Permissions for headless runs"
+# run.sh passes permissions.json with --settings: it pre-approves the six
+# servers (nobody is there to click "allow") and denies every tool that sends,
+# replies, reacts, deletes or marks as read. Deny wins over allow. Gmail,
+# Calendar and Notion are claude.ai connectors; connect them once in an
 # interactive session (/mcp) with the personal account.
-/usr/bin/python3 - "$CLAUDE_CONFIG_DIR/settings.json" <<'PY'
-import json,sys,os
-p=sys.argv[1]
-s=json.load(open(p)) if os.path.exists(p) else {}
-allow=s.setdefault("permissions",{}).setdefault("allow",[])
-for r in ("mcp__obsidian","mcp__whatsapp","mcp__telegram-mcp",
-          "mcp__claude_ai_Gmail","mcp__claude_ai_Google_Calendar","mcp__claude_ai_Notion"):
-    r in allow or allow.append(r)
-json.dump(s,open(p,"w"),indent=2); print("allow:",allow)
-PY
+[ -f "$DIR/permissions.json" ] || { echo "permissions.json missing next to setup.sh" >&2; exit 1; }
+echo "using $DIR/permissions.json"
 
 echo "== 4. Nightly run at ${SYNC_HOUR}:$(printf %02d "$SYNC_MINUTE")"
 PL="$HOME/Library/LaunchAgents/$LABEL.plist"

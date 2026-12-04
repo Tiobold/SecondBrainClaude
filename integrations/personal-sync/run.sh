@@ -6,5 +6,7 @@ export CLAUDE_CONFIG_DIR="$HOME/.claude-personal"
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 cd "${0:A:h}" || exit 1
 echo "=== $(date '+%Y-%m-%d %H:%M:%S')"
-claude -p "$(cat prompt.md)" --output-format text
+# permissions.json blocks every send/reply/delete tool for this run only;
+# interactive sessions with the same account are unaffected.
+claude -p "$(cat prompt.md)" --settings permissions.json --output-format text
 echo "=== exit $?"

@@ -1,0 +1,170 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"   # weekly: catch upstream whatsapp-mcp / telegram-mcp drift
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WHATSAPP_MCP_PINNED: 7d6a06d   # upstream commit the patch is made against
+
+jobs:
+  shell:
+    name: Shell scripts (shellcheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: New scripts, warnings and up
+        run: shellcheck -S warning scripts/setup-personal-sync.sh scripts/doctor.sh integrations/personal-sync/setup.sh
+      - name: All bash scripts, errors
+        run: shellcheck -S error scripts/*.sh docs/video/*.sh
+      - name: Syntax
+        run: for f in scripts/*.sh integrations/personal-sync/setup.sh; do bash -n "$f"; done
+
+  powershell:
+    name: PowerShell scripts (parse + PSScriptAnalyzer)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $bad = 0
+          Get-ChildItem -Recurse -Filter *.ps1 | ForEach-Object {
+            $err = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$err)
+            if ($err) { $bad++; $err | ForEach-Object { Write-Host "::error file=$($_.Extent.File),line=$($_.Extent.StartLineNumber)::$($_.Message)" } }
+            if ([IO.File]::ReadAllText($_.FullName) -match '[^\x00-\x7F]') { $bad++; Write-Host "::error file=$($_.FullName)::non-ASCII character (Windows PowerShell 5.1 reads BOM-less files as ANSI)" }
+          }
+          exit $bad
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $r = Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error
+          $r | Format-Table -AutoSize | Out-String | Write-Host
+          if ($r) { exit 1 }
+
+  permissions:
+    name: Deny list covers telegram-mcp's write tools
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -c "import json; json.load(open('integrations/personal-sync/permissions.json'))"
+      - run: git clone -q --depth 1 https://github.com/chigwell/telegram-mcp.git /tmp/telegram-mcp
+      - run: python3 integrations/personal-sync/gen_permissions.py /tmp/telegram-mcp --check
+
+  whatsapp-patch:
+    name: WhatsApp patch builds (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: repo }
+      - name: Clone upstream at the pinned commit and apply the patch
+        run: |
+          git clone -q -c core.autocrlf=false https://github.com/lharries/whatsapp-mcp.git wa
+          git -C wa checkout -q "$WHATSAPP_MCP_PINNED"
+          git -C wa apply repo/integrations/whatsapp-mcp/whatsapp-mcp-local.patch
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: wa/whatsapp-bridge/go.mod
+          cache: false
+      - name: Build the bridge (cgo)
+        working-directory: wa/whatsapp-bridge
+        env: { CGO_ENABLED: "1" }
+        run: |
+          gcc --version | head -1
+          go mod tidy
+          go build -o whatsapp-bridge .
+      - uses: astral-sh/setup-uv@v6
+      - name: MCP server installs and exposes the new tools
+        working-directory: wa/whatsapp-mcp-server
+        run: |
+          uv sync -q
+          mkdir -p ../whatsapp-bridge/store
+          uv run python - <<'PY'
+          import sqlite3
+          import whatsapp, main
+          tools = set(main.mcp._tool_manager._tools)
+          assert {"transcribe_voice", "view_image", "list_chats"} <= tools, tools
+          sqlite3.connect(whatsapp.WHATSAPP_DB_PATH).close()
+          sqlite3.connect(whatsapp.WHATSAPP_DB_RO_URI, uri=True).execute("select 1")
+          import faster_whisper, PIL
+          print("ok:", sorted(tools))
+          PY
+
+  whatsapp-upstream-drift:
+    name: Patch still applies to upstream HEAD (informational)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git clone -q https://github.com/lharries/whatsapp-mcp.git /tmp/wa
+          git -C /tmp/wa log --oneline -1
+          git -C /tmp/wa apply --check integrations/whatsapp-mcp/whatsapp-mcp-local.patch
+
+  install-macos:
+    name: Installer smoke test (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run setup-personal-sync.sh (no WhatsApp/Telegram: they need a phone)
+        run: |
+          mkdir -p "$RUNNER_TEMP/vault"
+          ./scripts/setup-personal-sync.sh "$RUNNER_TEMP/vault" --skip-whatsapp --skip-telegram \
+            --api-key ci-dummy-key --name "CI User" --email ci@example.com --mcp-dir "$RUNNER_TEMP/mcp" </dev/null
+      - name: Check what it produced
+        run: |
+          set -x
+          test -f "$RUNNER_TEMP/vault/Meta/Claude Context/Daily Sync Instructions - Personal.md"
+          grep -q "CI User" "$RUNNER_TEMP/mcp/personal-sync/prompt.md"
+          grep -q "ci@example.com" "$RUNNER_TEMP/mcp/personal-sync/prompt.md"
+          python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert len(d['permissions']['deny'])>100" "$RUNNER_TEMP/mcp/personal-sync/permissions.json"
+          grep -q -- "--settings permissions.json" "$RUNNER_TEMP/mcp/personal-sync/run.sh"
+          grep -q '"obsidian"' "$HOME/.claude-personal/.claude.json"
+          ls ~/Library/LaunchAgents/*personal-sync*.plist
+      - name: doctor runs (failures expected on a CI box; it must not crash)
+        run: ./scripts/doctor.sh --quick --mcp-dir "$RUNNER_TEMP/mcp" || [ $? -le 2 ]
+
+  install-windows:
+    name: Installer smoke test (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run setup-personal-sync.ps1 (no WhatsApp/Telegram: they need a phone)
+        shell: powershell
+        run: |
+          $vault = Join-Path $env:RUNNER_TEMP 'vault'; New-Item -ItemType Directory -Force $vault | Out-Null
+          .\scripts\setup-personal-sync.ps1 $vault -SkipWhatsApp -SkipTelegram -ApiKey ci-dummy-key -Name 'CI User' -Email ci@example.com -McpDir (Join-Path $env:RUNNER_TEMP 'mcp')
+      - name: Check what it produced
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sync = Join-Path $env:RUNNER_TEMP 'mcp\personal-sync'
+          if (-not (Test-Path (Join-Path $env:RUNNER_TEMP 'vault\Meta\Claude Context\Daily Sync Instructions - Personal.md'))) { throw 'vault note missing' }
+          if (-not (Select-String -Quiet 'CI User' (Join-Path $sync 'prompt.md'))) { throw 'prompt not filled' }
+          $p = Get-Content -Raw (Join-Path $sync 'permissions.json') | ConvertFrom-Json
+          if ($p.permissions.deny.Count -lt 100) { throw 'deny list missing' }
+          if ([IO.File]::ReadAllBytes((Join-Path $sync 'prompt.md'))[0] -eq 0xEF) { throw 'prompt.md has a BOM' }
+          $cj = Join-Path $env:USERPROFILE '.claude-personal\.claude.json'
+          if (-not (Select-String -Quiet '"obsidian"' $cj)) { throw 'obsidian server not registered' }
+          Get-ScheduledTask -TaskName 'SecondBrain personal sync' | Format-List TaskName, State
+      - name: doctor runs (failures expected on a CI box; it must not crash)
+        shell: powershell
+        run: |
+          .\scripts\doctor.ps1 -Quick -McpDir (Join-Path $env:RUNNER_TEMP 'mcp')
+          if ($LASTEXITCODE -gt 2) { exit 1 } else { exit 0 }

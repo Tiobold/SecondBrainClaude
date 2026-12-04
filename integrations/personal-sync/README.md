@@ -36,6 +36,7 @@ Windows the same as `-Name`, `-Email`, `-ApiKey`, `-McpDir`, `-Time`,
 |---|---|
 | `prompt.md` | The headless prompt. Short: the real procedure lives in the vault note `Meta/Claude Context/Daily Sync Instructions - Personal.md`, so you can change behaviour without touching the machine. |
 | `run.sh` | What launchd runs: `claude -p "$(cat prompt.md)"`, logging to `~/Library/Logs/personal-sync.log`. |
+| `permissions.json` | Allow and deny rules for the nightly run (see below). |
 | `setup.sh` | Installs Claude Code, registers the MCP servers, pre-approves them for headless use, schedules the nightly run. |
 | `run.ps1`, `run-bridge.ps1` | Windows: the nightly run, and a loop that keeps the WhatsApp bridge running (both started by Task Scheduler). Logs in `%LOCALAPPDATA%\SecondBrain\logs`. |
 
@@ -59,11 +60,18 @@ from [`../whatsapp-mcp`](../whatsapp-mcp/README.md) and
 
 ## Things that bit in practice
 
-- **Pre-approve every server.** A headless run has nobody to click "allow": any
-  MCP server missing from `permissions.allow` is silently refused, so Gmail,
-  Calendar and Notion would quietly drop out. `setup.sh` allows all six.
-  Allowing a whole server also allows its send and delete tools; the prompt's
-  "never send" rule is what holds the sync to read-only.
+- **Pre-approve every server, then deny the dangerous tools.** A headless run
+  has nobody to click "allow": any MCP server not pre-approved is silently
+  refused, so Gmail, Calendar and Notion would quietly drop out. But allowing
+  a whole server also allows its send and delete tools. `permissions.json`
+  does both: it allows the six servers and denies 127 tools that send, reply,
+  react, forward, delete messages, mark as read, or change chats, labels and
+  invites. Deny wins over allow, and denied tools are removed from the run
+  entirely, so the model never sees them. `run.sh` passes it with
+  `--settings`, so it applies only to the nightly run; interactive sessions
+  with the same account can still send when you ask. Telegram's part is
+  every tool not annotated `readOnlyHint`, minus `download_media` and the two
+  read-only export tools; regenerate it when telegram-mcp adds tools.
 - **The WhatsApp bridge dies quietly.** Reads keep working from the local
   SQLite copy even when the bridge is down, so the sync looks fine while
   history has stopped. Check `~/Library/Logs/whatsapp-bridge.log` for
