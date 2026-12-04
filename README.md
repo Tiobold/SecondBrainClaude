@@ -1,5 +1,7 @@
 # SecondBrainClaude — Obsidian as a Second Brain for Claude
 
+[![CI](https://github.com/Tiobold/SecondBrainClaude/actions/workflows/ci.yml/badge.svg)](https://github.com/Tiobold/SecondBrainClaude/actions/workflows/ci.yml)
+
 A practical guide (with working config, scripts, and templates) for turning an
 [Obsidian](https://obsidian.md) vault into a persistent "second brain" that
 Claude can read from and write to — so your notes, projects, and decisions
@@ -328,6 +330,7 @@ connected and authorized, and tells you what's missing instead of guessing.
 | `teams-meeting-notes` | Find calendar events with Teams links, retrieve the transcript, archive it in `05-Meeting-Transcripts/`, and write a summary + action items. Proposes (never silently applies) related updates to project/decision-log notes. | Microsoft 365 MCP server (Outlook calendar + Teams transcripts) |
 | `person-notes` | Maintain one note per person in `06-People/`: profile + interaction timeline, built from vault mentions and optionally enriched from Slack/Telegram/WhatsApp/Email. | None for vault-only sync; chat/email MCP servers for the optional research mode |
 | `daily-sync` | End-of-day pass: appends a short "Daily sync" section to today's daily note (captured, happened, open for tomorrow), logs unrecorded decisions, flags unsorted inbox notes. Append-only, so it's safe to run unattended. | None; calendar/chat MCP servers optional |
+| `personal-sync` | On-demand run of the personal sync: WhatsApp and Telegram 1:1s (voice notes and photos read locally), personal Gmail and Calendar, filed into the `- Personal` context files, people notes and your task list. Never sends. Same procedure as the nightly run, see [`integrations/personal-sync/`](integrations/personal-sync/README.md). | WhatsApp and Telegram MCP servers, Gmail, Google Calendar |
 | `weekly-wrap-up` | Builds `Weekly/YYYY-Www.md` from the week's daily notes, decisions, and open threads, and prepares a Slack draft (never sends it). | None; Slack MCP server for the draft |
 | `lt-setup` | One-time setup of a shared leadership space in Confluence plus each member's `LT Config.md`. See [`docs/leadership-team.md`](docs/leadership-team.md). | Atlassian MCP server (Confluence) |
 | `lt-contribute` | Draft (and, after you approve, publish) your daily contribution to the leadership space, with a sensitivity screen. Draft-only when unattended. | Atlassian MCP server |
@@ -398,6 +401,12 @@ write a brief. Four skills (`lt-setup`, `lt-contribute`, `lt-brief`,
 
 ## 9. Troubleshooting
 
+**Personal sync looks thin or quiet?** Run `./scripts/doctor.sh`
+(Windows: `scripts\doctor.ps1`). It checks, without changing anything, that
+the six servers connect, the nightly job is loaded and its last run
+succeeded, send and delete tools are blocked, the WhatsApp bridge is logged
+in and still receiving messages, and Telegram has a session.
+
 | Symptom | Fix |
 |---|---|
 | Claude says it has no file access | Confirm the MCP server entry is present and Claude Desktop was fully restarted (quit, not just closed). |
@@ -418,6 +427,7 @@ write a brief. Four skills (`lt-setup`, `lt-contribute`, `lt-brief`,
 │   ├── install-video-deps.sh          # venv + deps for rebuilding the video
 │   ├── setup-personal-sync.sh         # optional nightly personal sync (WhatsApp, Telegram, Gmail)
 │   ├── setup-personal-sync.ps1        # the same for Windows (winget + Task Scheduler)
+│   ├── doctor.sh / doctor.ps1         # read-only health check for the personal sync
 │   ├── setup-vault.sh                 # creates the PARA vault structure + templates
 │   ├── install-obsidian-plugin.sh     # downloads + enables the Local REST API plugin
 │   ├── configure-claude-desktop.sh    # merges MCP entries into your real Claude Desktop config

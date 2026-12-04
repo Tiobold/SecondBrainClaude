@@ -142,7 +142,7 @@ fi
 
 # --- 4. Vault note --------------------------------------------------------
 echo ""
-echo "== 4/6: sync instructions note in the vault =="
+echo "== 4/6: sync instructions and personal context notes in the vault =="
 NOTE="$VAULT_PATH_ABS/Meta/Claude Context/Daily Sync Instructions - Personal.md"
 if [ -f "$NOTE" ]; then
   STATUS_NOTE="kept existing note"
@@ -152,6 +152,13 @@ else
   STATUS_NOTE="created (edit it to taste)"
 fi
 echo "$STATUS_NOTE: $NOTE"
+for pair in "open-threads-personal.md:Open Threads - Personal.md" \
+            "decisions-log-personal.md:Decisions Log - Personal.md" \
+            "personal-brief.md:Personal Brief.md"; do
+  src="$REPO_DIR/templates/claude-context/${pair%%:*}"
+  dest="$VAULT_PATH_ABS/Meta/Claude Context/${pair#*:}"
+  if [ -f "$dest" ]; then echo "kept existing $dest"; else cp "$src" "$dest" && echo "created $dest"; fi
+done
 
 # --- 5. Sync folder, prompt -------------------------------------------------
 echo ""

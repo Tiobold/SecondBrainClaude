@@ -13,16 +13,24 @@ $env:Path = @((Join-Path $env:USERPROFILE '.local\bin'), [Environment]::GetEnvir
 $SyncDir = Join-Path $McpDir 'personal-sync'; $WA = Join-Path $McpDir 'whatsapp-mcp'; $TG = Join-Path $McpDir 'telegram-mcp'
 $LogDir = Join-Path $env:LOCALAPPDATA 'SecondBrain\logs'
 $script:Warn = 0; $script:Fail = 0
+# Run a native command without letting its stderr become a PowerShell error
+# (Windows PowerShell 5.1 turns redirected stderr into ErrorRecords, which
+# abort the script when ErrorActionPreference is Stop, as in CI). Exit codes
+# are kept in $LASTEXITCODE.
+function Invoke-Native([scriptblock]$Block) {
+    $eap = $ErrorActionPreference; $ErrorActionPreference = 'SilentlyContinue'
+    try { & $Block } catch { Write-Verbose $_ } finally { $ErrorActionPreference = $eap }
+}
 function Ok($m)   { Write-Host '  OK    ' -ForegroundColor Green -NoNewline; Write-Host $m }
 function Warn($m) { Write-Host '  WARN  ' -ForegroundColor Yellow -NoNewline; Write-Host $m; $script:Warn++ }
 function Fail($m) { Write-Host '  FAIL  ' -ForegroundColor Red -NoNewline; Write-Host $m; $script:Fail++ }
 function Section($m) { Write-Host ''; Write-Host $m }
 
 Section 'Claude Code'
-if (Get-Command claude -ErrorAction SilentlyContinue) { Ok "claude $(claude --version 2>$null | Select-Object -First 1)" } else { Fail 'claude not on PATH' }
+if (Get-Command claude -ErrorAction SilentlyContinue) { Ok "claude $(Invoke-Native { claude --version 2>$null } | Select-Object -First 1)" } else { Fail 'claude not on PATH' }
 if (Test-Path $env:CLAUDE_CONFIG_DIR) { Ok "personal config: $env:CLAUDE_CONFIG_DIR" } else { Fail "no personal config dir at $env:CLAUDE_CONFIG_DIR" }
 if (-not $Quick -and (Get-Command claude -ErrorAction SilentlyContinue)) {
-    $list = (claude mcp list 2>$null) -join "`n"
+    $list = (Invoke-Native { claude mcp list 2>$null }) -join "`n"
     foreach ($srv in 'obsidian', 'whatsapp', 'telegram-mcp', 'claude.ai Gmail', 'claude.ai Google Calendar', 'claude.ai Notion') {
         $line = ($list -split "`n" | Where-Object { $_.StartsWith("${srv}:") } | Select-Object -First 1)
         if (-not $line) { if ($srv -like 'claude.ai*') { Warn "$srv not connected to the personal account (connect it in /mcp)" } else { Fail "server $srv not registered" } }
@@ -83,7 +91,7 @@ if (Test-Path $WA) {
     $db = Join-Path $WA 'whatsapp-bridge\store\messages.db'
     if (Test-Path $db) {
         $py = "import sqlite3,sys,pathlib`nfrom datetime import datetime`nc=sqlite3.connect(pathlib.Path(sys.argv[1]).resolve().as_uri()+'?mode=ro',uri=True)`nt=c.execute('select max(timestamp) from messages').fetchone()[0]`nprint(int(datetime.fromisoformat(str(t)).timestamp()) if t else 0)"
-        $newest = 0; [int64]::TryParse(((& uv run --no-project python -c $py $db) 2>$null | Select-Object -Last 1), [ref]$newest) | Out-Null
+        $newest = 0; [int64]::TryParse((Invoke-Native { & uv run --no-project python -c $py $db 2>$null } | Select-Object -Last 1), [ref]$newest) | Out-Null
         if ($newest -gt 0) {
             $h = [int](([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - $newest) / 3600)
             if ($h -le 24) { Ok "newest stored message ${h}h old" } else { Warn "newest stored message is ${h}h old: history may have stopped (bridge down or unlinked)" }

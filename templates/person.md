@@ -7,7 +7,9 @@ org:
 tags: [person]
 first-contact: {{date:YYYY-MM-DD}}
 last-updated: {{date:YYYY-MM-DD}}
+birthday:
 channels:
+  phone:
   email:
   slack:
   telegram:
@@ -21,6 +23,7 @@ related-projects: []
 Who they are, how we know them, relationship context.
 
 ## Contact
+- Phone:
 - Email:
 - Slack:
 - Telegram:

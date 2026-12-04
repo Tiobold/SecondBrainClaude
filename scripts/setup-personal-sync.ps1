@@ -46,6 +46,14 @@ function Update-SessionPath {
         [Environment]::GetEnvironmentVariable('Path', 'Machine')
     ) -join ';'
 }
+# Run a native command without letting its stderr become a PowerShell error
+# (Windows PowerShell 5.1 turns redirected stderr into ErrorRecords, which
+# abort the script when ErrorActionPreference is Stop, as in CI). Exit codes
+# are kept in $LASTEXITCODE.
+function Invoke-Native([scriptblock]$Block) {
+    $eap = $ErrorActionPreference; $ErrorActionPreference = 'SilentlyContinue'
+    try { & $Block } catch { Write-Verbose $_ } finally { $ErrorActionPreference = $eap }
+}
 function Test-Cmd([string]$c) { [bool](Get-Command $c -ErrorAction SilentlyContinue) }
 function Install-WinGet([string]$id) {
     Write-Host "installing $id with winget"
@@ -84,10 +92,10 @@ if (-not $SkipWhatsApp) {
     $Patch = Join-Path $RepoDir 'integrations\whatsapp-mcp\whatsapp-mcp-local.patch'
     # autocrlf off: the patch has LF line endings and must match the files exactly.
     if (-not (Test-Path (Join-Path $WA '.git'))) { git clone -q -c core.autocrlf=false https://github.com/lharries/whatsapp-mcp.git $WA }
-    git -C $WA apply --reverse --check $Patch 2>$null
+    Invoke-Native { git -C $WA apply --reverse --check $Patch 2>$null }
     if ($LASTEXITCODE -eq 0) { Write-Host 'patch already applied' }
     else {
-        git -C $WA apply --check $Patch 2>$null
+        Invoke-Native { git -C $WA apply --check $Patch 2>$null }
         if ($LASTEXITCODE -eq 0) { git -C $WA apply $Patch; Write-Host 'patch applied' }
         else { Write-Warning "patch does not apply to $WA (local changes or a newer upstream); see integrations\whatsapp-mcp\README.md" }
     }
@@ -140,7 +148,7 @@ if (-not $SkipTelegram) {
 
 # --- 4. Vault note ---------------------------------------------------------
 Write-Host ''
-Write-Host '== 4/6: sync instructions note in the vault =='
+Write-Host '== 4/6: sync instructions and personal context notes in the vault =='
 $Note = Join-Path $VaultAbs 'Meta\Claude Context\Daily Sync Instructions - Personal.md'
 if (Test-Path -LiteralPath $Note) { $Status['Vault instructions'] = 'kept existing note' }
 else {
@@ -149,6 +157,11 @@ else {
     $Status['Vault instructions'] = 'created (edit it to taste)'
 }
 Write-Host "$($Status['Vault instructions']): $Note"
+foreach ($pair in @(@('open-threads-personal.md', 'Open Threads - Personal.md'), @('decisions-log-personal.md', 'Decisions Log - Personal.md'), @('personal-brief.md', 'Personal Brief.md'))) {
+    $dest = Join-Path $VaultAbs ('Meta\Claude Context\' + $pair[1])
+    if (Test-Path -LiteralPath $dest) { Write-Host "kept existing $dest" }
+    else { Copy-Item (Join-Path $RepoDir ('templates\claude-context\' + $pair[0])) -Destination $dest; Write-Host "created $dest" }
+}
 
 # --- 5. Sync folder, prompt ------------------------------------------------
 Write-Host ''
@@ -180,13 +193,13 @@ if (-not $ApiKey) {
     $Status['Personal sync'] = 'failed - no Obsidian API key'
 } else {
     $env:CLAUDE_CONFIG_DIR = $ConfigDir
-    foreach ($s in 'obsidian', 'whatsapp', 'telegram-mcp') { claude mcp remove -s user $s 2>$null | Out-Null }
+    foreach ($s in 'obsidian', 'whatsapp', 'telegram-mcp') { Invoke-Native { claude mcp remove -s user $s 2>$null | Out-Null } }
     # npx is a .cmd shim on Windows, so it is launched through cmd /c.
     # '--' is quoted so PowerShell passes it through to claude.
-    claude mcp add -s user obsidian -e MCP_TRANSPORT_TYPE=stdio -e "OBSIDIAN_API_KEY=$ApiKey" -e OBSIDIAN_BASE_URL=https://127.0.0.1:27124 -e OBSIDIAN_VERIFY_SSL=false '--' cmd /c npx -y obsidian-mcp-server@latest
-    if (-not $SkipWhatsApp) { claude mcp add -s user whatsapp '--' $Uv --directory (Join-Path $McpDir 'whatsapp-mcp\whatsapp-mcp-server') run main.py }
+    Invoke-Native { claude mcp add -s user obsidian -e MCP_TRANSPORT_TYPE=stdio -e "OBSIDIAN_API_KEY=$ApiKey" -e OBSIDIAN_BASE_URL=https://127.0.0.1:27124 -e OBSIDIAN_VERIFY_SSL=false '--' cmd /c npx -y obsidian-mcp-server@latest 2>&1 | Out-Host }
+    if (-not $SkipWhatsApp) { Invoke-Native { claude mcp add -s user whatsapp '--' $Uv --directory (Join-Path $McpDir 'whatsapp-mcp\whatsapp-mcp-server') run main.py 2>&1 | Out-Host } }
     # Server name before the -e flags: -e is variadic.
-    if (-not $SkipTelegram) { claude mcp add -s user telegram-mcp -e TELEGRAM_SESSION_LOCK=shared -e TELEGRAM_TRANSCRIBE_ENGINE=whisper '--' $Uv --directory (Join-Path $McpDir 'telegram-mcp') run main.py }
+    if (-not $SkipTelegram) { Invoke-Native { claude mcp add -s user telegram-mcp -e TELEGRAM_SESSION_LOCK=shared -e TELEGRAM_TRANSCRIBE_ENGINE=whisper '--' $Uv --directory (Join-Path $McpDir 'telegram-mcp') run main.py 2>&1 | Out-Host } }
 
     # run.ps1 passes permissions.json with --settings: it pre-approves the six
     # servers for the headless run and denies every send/reply/delete tool.

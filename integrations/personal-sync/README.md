@@ -9,6 +9,9 @@ never sends anything.
 Kept separate from the work instance on purpose: own `CLAUDE_CONFIG_DIR`, own
 login, own MCP servers, so work and personal data stay apart.
 
+What it reads, what reaches Claude and how to wipe it all:
+[`docs/personal-sync-privacy.md`](../../docs/personal-sync-privacy.md).
+
 ## Install
 
 ```bash
@@ -28,7 +31,12 @@ Options: `--name`, `--email`, `--api-key`, `--mcp-dir` (default `~/mcp`),
 Windows the same as `-Name`, `-Email`, `-ApiKey`, `-McpDir`, `-Time`,
 `-SkipWhatsApp`, `-SkipTelegram`. Safe to re-run. It also drops a starter
 `Meta/Claude Context/Daily Sync Instructions - Personal.md` into the vault
-(from `templates/claude-context/`) unless you already have one.
+(from `templates/claude-context/`) unless you already have one, plus
+`Open Threads - Personal.md`, `Decisions Log - Personal.md` and
+`Personal Brief.md`, so personal content never lands in the shared work files.
+
+To run the same sync by hand, ask Claude to "run my personal sync" (the
+`personal-sync` skill). To check everything is healthy: `scripts/doctor.sh`.
 
 ## Pieces
 
