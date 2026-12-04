@@ -9,6 +9,20 @@ never sends anything.
 Kept separate from the work instance on purpose: own `CLAUDE_CONFIG_DIR`, own
 login, own MCP servers, so work and personal data stay apart.
 
+## Install
+
+```bash
+./scripts/setup-personal-sync.sh ~/ObsidianVaults/SecondBrain
+# or as part of the full setup:
+./scripts/setup-all.sh ~/ObsidianVaults/SecondBrain --personal-sync
+```
+
+Options: `--name`, `--email`, `--api-key`, `--mcp-dir` (default `~/mcp`),
+`--time HH:MM` (default 20:04), `--skip-whatsapp`, `--skip-telegram`. Safe to
+re-run. It also drops a starter
+`Meta/Claude Context/Daily Sync Instructions - Personal.md` into the vault
+(from `templates/claude-context/`) unless you already have one.
+
 ## Pieces
 
 | File | Role |

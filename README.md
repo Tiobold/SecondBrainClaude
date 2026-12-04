@@ -61,6 +61,17 @@ individual scripts it calls — `scripts/install-obsidian-plugin.sh`,
 `scripts/configure-claude-desktop.sh`, `scripts/configure-claude-code.sh`
 — on their own.
 
+**Optional: nightly personal sync** (macOS). Add `--personal-sync` to also
+set up WhatsApp and Telegram MCP servers with local voice-note transcription
+and image reading, a separate personal Claude Code instance, and a nightly
+unattended run that files your personal chats, Gmail and Calendar into the
+vault. It installs what is missing (git, uv, go, ffmpeg via Homebrew), asks
+for your name and personal email, and ends with the few steps only you can do
+(scan the WhatsApp QR code, log in to Telegram, `/login` with your personal
+account). It can also run on its own:
+`./scripts/setup-personal-sync.sh ~/ObsidianVaults/SecondBrain`. Details in
+[`integrations/personal-sync/`](integrations/personal-sync/README.md).
+
 The sections below explain what each step actually does and how to do it
 by hand if you'd rather not run scripts that touch your Claude config —
 read on if you want the manual path, or to understand/troubleshoot what
@@ -404,6 +415,7 @@ write a brief. Four skills (`lt-setup`, `lt-contribute`, `lt-brief`,
 ├── scripts/
 │   ├── setup-all.sh                   # orchestrator: runs everything below
 │   ├── install-video-deps.sh          # venv + deps for rebuilding the video
+│   ├── setup-personal-sync.sh         # optional nightly personal sync (WhatsApp, Telegram, Gmail)
 │   ├── setup-vault.sh                 # creates the PARA vault structure + templates
 │   ├── install-obsidian-plugin.sh     # downloads + enables the Local REST API plugin
 │   ├── configure-claude-desktop.sh    # merges MCP entries into your real Claude Desktop config

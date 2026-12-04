@@ -15,16 +15,20 @@
 #   --code            Configure Claude Code only (default: both)
 #   --skip-plugin     Don't auto-install the Local REST API plugin
 #   --api-key KEY     Use this API key instead of trying to auto-detect one
+#   --personal-sync   Also set up the optional nightly personal sync (WhatsApp,
+#                     Telegram, Gmail, Calendar; macOS). Runs
+#                     scripts/setup-personal-sync.sh after the steps above.
 
 set -uo pipefail
 
-VAULT_PATH="${1:?Usage: setup-all.sh /path/to/vault [--desktop] [--code] [--skip-plugin] [--api-key KEY]}"
+VAULT_PATH="${1:?Usage: setup-all.sh /path/to/vault [--desktop] [--code] [--skip-plugin] [--api-key KEY] [--personal-sync]}"
 shift || true
 
 DO_DESKTOP=0
 DO_CODE=0
 SKIP_PLUGIN=0
 API_KEY=""
+DO_PERSONAL=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -32,6 +36,7 @@ while [ $# -gt 0 ]; do
     --code) DO_CODE=1; shift ;;
     --skip-plugin) SKIP_PLUGIN=1; shift ;;
     --api-key) API_KEY="$2"; shift 2 ;;
+    --personal-sync) DO_PERSONAL=1; shift ;;
     *) echo "Unknown argument: $1" >&2; exit 1 ;;
   esac
 done
@@ -51,6 +56,7 @@ STATUS_VAULT="skipped"
 STATUS_PLUGIN="skipped"
 STATUS_DESKTOP="skipped"
 STATUS_CODE="skipped"
+STATUS_PERSONAL="not requested (--personal-sync)"
 
 echo "== 1/4: vault structure =="
 if "$SCRIPT_DIR/setup-vault.sh" "$VAULT_PATH"; then
@@ -93,6 +99,16 @@ if [ "$DO_CODE" -eq 1 ]; then
   fi
 fi
 
+if [ "$DO_PERSONAL" -eq 1 ]; then
+  echo ""
+  echo "== extra: personal sync =="
+  if "$SCRIPT_DIR/setup-personal-sync.sh" "$VAULT_PATH" ${API_KEY_ARGS[@]+"${API_KEY_ARGS[@]}"}; then
+    STATUS_PERSONAL="ok - see its own checklist above"
+  else
+    STATUS_PERSONAL="failed - see output above"
+  fi
+fi
+
 cat <<EOF
 
 ============================================================
@@ -102,6 +118,7 @@ Vault structure:        $STATUS_VAULT
 Local REST API plugin:  $STATUS_PLUGIN
 Claude Desktop config:  $STATUS_DESKTOP
 Claude Code config:     $STATUS_CODE
+Personal sync:          $STATUS_PERSONAL
 
 Manual steps nothing can script for you:
   1. Open the vault in Obsidian at least once (turns on community plugins

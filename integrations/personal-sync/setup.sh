@@ -2,13 +2,18 @@
 # Personal Claude Code instance: its own account and config dir, local MCP
 # servers for WhatsApp and Telegram, and a nightly unattended sync via launchd.
 #
+# Usually called by scripts/setup-personal-sync.sh. To run it on its own:
 #   1. Copy this folder to ~/mcp/personal-sync and fill in prompt.md placeholders.
-#   2. export OBSIDIAN_MCP_URL=...  OBSIDIAN_AUTH_HEADER="Bearer ..."
+#   2. export OBSIDIAN_API_KEY=...   (Local REST API key; uses obsidian-mcp-server)
+#      or OBSIDIAN_MCP_URL=... OBSIDIAN_AUTH_HEADER="Bearer ..." (an HTTP MCP endpoint)
 #   3. bash ~/mcp/personal-sync/setup.sh
+# Optional: MCP_DIR (default ~/mcp), DO_WHATSAPP=0, DO_TELEGRAM=0, SYNC_HOUR, SYNC_MINUTE.
 set -uo pipefail
 export CLAUDE_CONFIG_DIR="$HOME/.claude-personal"
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
-DIR="$HOME/mcp/personal-sync"
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MCP_DIR="${MCP_DIR:-$HOME/mcp}"
+DO_WHATSAPP="${DO_WHATSAPP:-1}"; DO_TELEGRAM="${DO_TELEGRAM:-1}"
 LABEL="com.${USER}.personal-sync"
 SYNC_HOUR="${SYNC_HOUR:-20}"; SYNC_MINUTE="${SYNC_MINUTE:-4}"
 mkdir -p "$CLAUDE_CONFIG_DIR" "$HOME/Library/Logs"
@@ -19,13 +24,17 @@ command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash
 claude --version || { echo "claude not on PATH; open a new Terminal and re-run"; exit 1; }
 
 echo "== 2. MCP servers for the personal instance"
-: "${OBSIDIAN_MCP_URL:?set OBSIDIAN_MCP_URL}" "${OBSIDIAN_AUTH_HEADER:?set OBSIDIAN_AUTH_HEADER}"
 for s in obsidian whatsapp telegram-mcp; do claude mcp remove -s user "$s" >/dev/null 2>&1; done
-claude mcp add -s user --transport http obsidian "$OBSIDIAN_MCP_URL" --header "Authorization: $OBSIDIAN_AUTH_HEADER"
-claude mcp add -s user whatsapp -- "$(command -v uv)" --directory "$HOME/mcp/whatsapp-mcp/whatsapp-mcp-server" run main.py
+if [ -n "${OBSIDIAN_MCP_URL:-}" ]; then
+  claude mcp add -s user --transport http obsidian "$OBSIDIAN_MCP_URL" --header "Authorization: ${OBSIDIAN_AUTH_HEADER:?set OBSIDIAN_AUTH_HEADER}"
+else
+  claude mcp add -s user obsidian -e MCP_TRANSPORT_TYPE=stdio -e "OBSIDIAN_API_KEY=${OBSIDIAN_API_KEY:?set OBSIDIAN_API_KEY or OBSIDIAN_MCP_URL}" \
+    -e OBSIDIAN_BASE_URL=https://127.0.0.1:27124 -e OBSIDIAN_VERIFY_SSL=false -- npx -y obsidian-mcp-server@latest
+fi
+[ "$DO_WHATSAPP" = 1 ] && claude mcp add -s user whatsapp -- "$(command -v uv)" --directory "$MCP_DIR/whatsapp-mcp/whatsapp-mcp-server" run main.py
 # Server name before the -e flags: -e is variadic.
-claude mcp add -s user telegram-mcp -e TELEGRAM_SESSION_LOCK=shared -e TELEGRAM_TRANSCRIBE_ENGINE=whisper \
-  -- "$(command -v uv)" --directory "$HOME/mcp/telegram-mcp" run main.py
+[ "$DO_TELEGRAM" = 1 ] && claude mcp add -s user telegram-mcp -e TELEGRAM_SESSION_LOCK=shared -e TELEGRAM_TRANSCRIBE_ENGINE=whisper \
+  -- "$(command -v uv)" --directory "$MCP_DIR/telegram-mcp" run main.py
 
 echo "== 3. Pre-approve the servers for headless runs"
 # Without these the unattended run cannot call them: there is nobody to approve.
