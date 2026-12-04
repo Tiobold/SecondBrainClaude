@@ -1,0 +1,460 @@
+diff --git a/whatsapp-bridge/go.mod b/whatsapp-bridge/go.mod
+index d100985..94de1bb 100644
+--- a/whatsapp-bridge/go.mod
++++ b/whatsapp-bridge/go.mod
+@@ -1,25 +1,32 @@
+ module whatsapp-client
+ 
+-go 1.24.1
++go 1.26.0
+ 
+ require (
+-	github.com/mattn/go-sqlite3 v1.14.24
+-	go.mau.fi/whatsmeow v0.0.0-20250318233852-06705625cf82
++	github.com/mattn/go-sqlite3 v1.14.53
++	github.com/mdp/qrterminal v1.0.1
++	go.mau.fi/whatsmeow v0.0.0-20261202155347-f9f3b1a41006
++	google.golang.org/protobuf v1.36.12
+ )
+ 
+ require (
+-	filippo.io/edwards25519 v1.1.0 // indirect
++	filippo.io/edwards25519 v1.2.0 // indirect
++	github.com/beeper/argo-go v1.1.2 // indirect
++	github.com/coder/websocket v1.8.15 // indirect
++	github.com/elliotchance/orderedmap/v3 v3.1.0 // indirect
+ 	github.com/google/uuid v1.6.0 // indirect
+-	github.com/gorilla/websocket v1.5.0 // indirect
+-	github.com/mattn/go-colorable v0.1.13 // indirect
+-	github.com/mattn/go-isatty v0.0.19 // indirect
+-	github.com/mdp/qrterminal v1.0.1 // indirect
+-	github.com/rs/zerolog v1.33.0 // indirect
+-	go.mau.fi/libsignal v0.1.2 // indirect
+-	go.mau.fi/util v0.8.6 // indirect
+-	golang.org/x/crypto v0.36.0 // indirect
+-	golang.org/x/net v0.37.0 // indirect
+-	golang.org/x/sys v0.31.0 // indirect
+-	google.golang.org/protobuf v1.36.5 // indirect
++	github.com/mattn/go-colorable v0.1.14 // indirect
++	github.com/mattn/go-isatty v0.0.20 // indirect
++	github.com/petermattis/goid v0.0.0-20261109124353-7cfa343ad0ab // indirect
++	github.com/rs/zerolog v1.35.1 // indirect
++	github.com/vektah/gqlparser/v2 v2.5.27 // indirect
++	go.mau.fi/libsignal v0.2.3 // indirect
++	go.mau.fi/util v0.11.1 // indirect
++	golang.org/x/crypto v0.59.0 // indirect
++	golang.org/x/exp v0.0.0-20261113113407-e3970619a1a4 // indirect
++	golang.org/x/net v0.62.0 // indirect
++	golang.org/x/sync v0.25.0 // indirect
++	golang.org/x/sys v0.50.0 // indirect
++	golang.org/x/text v0.44.0 // indirect
+ 	rsc.io/qr v0.2.0 // indirect
+ )
+diff --git a/whatsapp-bridge/main.go b/whatsapp-bridge/main.go
+index d1e0270..a65c7a3 100644
+--- a/whatsapp-bridge/main.go
++++ b/whatsapp-bridge/main.go
+@@ -641,7 +641,7 @@ func downloadMedia(client *whatsmeow.Client, messageStore *MessageStore, message
+ 	}
+ 
+ 	// Download the media using whatsmeow client
+-	mediaData, err := client.Download(downloader)
++	mediaData, err := client.Download(context.Background(), downloader)
+ 	if err != nil {
+ 		return false, "", "", "", fmt.Errorf("failed to download media: %v", err)
+ 	}
+@@ -668,8 +668,10 @@ func extractDirectPathFromURL(url string) string {
+ 
+ 	pathPart := parts[1]
+ 
+-	// Remove query parameters
+-	pathPart = strings.SplitN(pathPart, "?", 2)[0]
++	// Keep the query string: its signed oh/oe parameters are part of the direct
++	// path, and stripping them makes the CDN answer 403. Only drop the URL-only
++	// mms3 flag.
++	pathPart = strings.Replace(pathPart, "&mms3=true", "", 1)
+ 
+ 	// Create proper direct path format
+ 	return "/" + pathPart
+@@ -800,14 +802,14 @@ func main() {
+ 		return
+ 	}
+ 
+-	container, err := sqlstore.New("sqlite3", "file:store/whatsapp.db?_foreign_keys=on", dbLog)
++	container, err := sqlstore.New(context.Background(), "sqlite3", "file:store/whatsapp.db?_foreign_keys=on", dbLog)
+ 	if err != nil {
+ 		logger.Errorf("Failed to connect to database: %v", err)
+ 		return
+ 	}
+ 
+ 	// Get device store - This contains session information
+-	deviceStore, err := container.GetFirstDevice()
++	deviceStore, err := container.GetFirstDevice(context.Background())
+ 	if err != nil {
+ 		if err == sql.ErrNoRows {
+ 			// No device exists, create one
+@@ -973,7 +975,7 @@ func GetChatName(client *whatsmeow.Client, messageStore *MessageStore, jid types
+ 
+ 		// If we didn't get a name, try group info
+ 		if name == "" {
+-			groupInfo, err := client.GetGroupInfo(jid)
++			groupInfo, err := client.GetGroupInfo(context.Background(), jid)
+ 			if err == nil && groupInfo.Name != "" {
+ 				name = groupInfo.Name
+ 			} else {
+@@ -988,7 +990,7 @@ func GetChatName(client *whatsmeow.Client, messageStore *MessageStore, jid types
+ 		logger.Infof("Getting name for contact: %s", chatJID)
+ 
+ 		// Just use contact info (full name)
+-		contact, err := client.Store.Contacts.GetContact(jid)
++		contact, err := client.Store.Contacts.GetContact(context.Background(), jid)
+ 		if err == nil && contact.FullName != "" {
+ 			name = contact.FullName
+ 		} else if sender != "" {
+diff --git a/whatsapp-mcp-server/main.py b/whatsapp-mcp-server/main.py
+index ce1b85b..1591898 100644
+--- a/whatsapp-mcp-server/main.py
++++ b/whatsapp-mcp-server/main.py
+@@ -246,6 +246,66 @@ def download_media(message_id: str, chat_jid: str) -> Dict[str, Any]:
+             "message": "Failed to download media"
+         }
+ 
++@mcp.tool()
++def transcribe_voice(message_id: str, chat_jid: str) -> Dict[str, Any]:
++    """Transcribe a WhatsApp voice note or audio message to text, locally.
++
++    Uses faster-whisper on this machine; the audio is never sent anywhere.
++    Results are cached, so asking again for the same message is instant.
++    The text is a machine transcript, not a verbatim quote.
++
++    Args:
++        message_id: The ID of the message containing the audio (from list_messages)
++        chat_jid: The JID of the chat containing the message
++    """
++    import transcribe
++
++    cached = transcribe.cached_transcript(chat_jid, message_id)
++    if cached:
++        return {"success": True, "cached": True, **cached}
++
++    file_path = whatsapp_download_media(message_id, chat_jid)
++    if not file_path:
++        return {"success": False, "message": "Could not download the audio (is the WhatsApp bridge running?)"}
++    try:
++        entry = transcribe.transcribe_file(file_path)
++    except Exception as e:
++        return {"success": False, "message": f"Transcription failed: {e}"}
++    transcribe.store_transcript(chat_jid, message_id, entry)
++    return {"success": True, "cached": False, **entry, "note": "Machine transcript, not a verbatim quote."}
++
++@mcp.tool()
++def view_image(message_id: str, chat_jid: str, max_side: int = 1568):
++    """Show a WhatsApp image (photo, sticker or image document) so it can be looked at and described.
++
++    Downloads the image through the bridge if needed and returns it inline, scaled
++    down so the longest side is at most max_side pixels. Nothing leaves this machine
++    beyond what the model itself sees.
++
++    Args:
++        message_id: The ID of the message containing the image (from list_messages)
++        chat_jid: The JID of the chat containing the message
++        max_side: Longest side in pixels after scaling (default 1568)
++    """
++    import io
++    from mcp.server.fastmcp import Image
++    from PIL import Image as PILImage, ImageOps
++
++    file_path = whatsapp_download_media(message_id, chat_jid)
++    if not file_path:
++        return {"success": False, "message": "Could not download the image (is the WhatsApp bridge running?)"}
++    try:
++        with PILImage.open(file_path) as im:
++            im = ImageOps.exif_transpose(im)
++            if im.mode not in ("RGB", "L"):
++                im = im.convert("RGB")
++            im.thumbnail((max_side, max_side))
++            buf = io.BytesIO()
++            im.save(buf, format="JPEG", quality=85)
++        return Image(data=buf.getvalue(), format="jpeg")
++    except Exception as e:
++        return {"success": False, "message": f"Not a readable image: {e}", "file_path": file_path}
++
+ if __name__ == "__main__":
+     # Initialize and run the server
+     mcp.run(transport='stdio')
+\ No newline at end of file
+diff --git a/whatsapp-mcp-server/pyproject.toml b/whatsapp-mcp-server/pyproject.toml
+index 04de780..f4cbdef 100644
+--- a/whatsapp-mcp-server/pyproject.toml
++++ b/whatsapp-mcp-server/pyproject.toml
+@@ -5,7 +5,10 @@ description = "Add your description here"
+ readme = "README.md"
+ requires-python = ">=3.11"
+ dependencies = [
++    "av<19",
++    "faster-whisper>=1.1.0",
+     "httpx>=0.28.1",
+     "mcp[cli]>=1.6.0",
++    "pillow>=13.0.0",
+     "requests>=2.32.3",
+ ]
+diff --git a/whatsapp-mcp-server/transcribe.py b/whatsapp-mcp-server/transcribe.py
+new file mode 100644
+index 0000000..4d7d292
+--- /dev/null
++++ b/whatsapp-mcp-server/transcribe.py
+@@ -0,0 +1,65 @@
++"""Local voice-note transcription for WhatsApp, with faster-whisper.
++
++Audio never leaves this machine. The model ("small" by default, multilingual) is
++downloaded once into the Hugging Face cache and shared with telegram-mcp's
++whisper engine. Transcripts are cached by (chat_jid, message_id).
++"""
++import json
++import os
++import threading
++from typing import Optional
++
++WHISPER_MODEL = os.getenv("WHATSAPP_TRANSCRIBE_WHISPER_MODEL", "small")
++WHISPER_LANGUAGE = os.getenv("WHATSAPP_TRANSCRIBE_LANGUAGE", "").strip() or None  # None = auto-detect
++CACHE_PATH = os.path.join(
++    os.path.dirname(os.path.abspath(__file__)), "..", "whatsapp-bridge", "store", "transcripts.json"
++)
++
++_model = None
++_model_lock = threading.Lock()
++_cache_lock = threading.Lock()
++
++
++def _get_model():
++    global _model
++    with _model_lock:
++        if _model is None:
++            from faster_whisper import WhisperModel  # imported lazily: slow to load
++
++            _model = WhisperModel(WHISPER_MODEL, device="auto", compute_type="default")
++        return _model
++
++
++def _load_cache() -> dict:
++    try:
++        with open(CACHE_PATH, "r", encoding="utf-8") as f:
++            return json.load(f)
++    except (FileNotFoundError, json.JSONDecodeError):
++        return {}
++
++
++def cached_transcript(chat_jid: str, message_id: str) -> Optional[dict]:
++    with _cache_lock:
++        return _load_cache().get(f"{chat_jid}/{message_id}")
++
++
++def store_transcript(chat_jid: str, message_id: str, entry: dict) -> None:
++    with _cache_lock:
++        cache = _load_cache()
++        cache[f"{chat_jid}/{message_id}"] = entry
++        tmp = CACHE_PATH + ".tmp"
++        with open(tmp, "w", encoding="utf-8") as f:
++            json.dump(cache, f, ensure_ascii=False, indent=1)
++        os.replace(tmp, CACHE_PATH)
++
++
++def transcribe_file(path: str) -> dict:
++    model = _get_model()
++    segments, info = model.transcribe(path, language=WHISPER_LANGUAGE, vad_filter=True)
++    text = " ".join(seg.text.strip() for seg in segments).strip()
++    return {
++        "text": text,
++        "language": info.language,
++        "duration": round(info.duration),
++        "engine": f"faster-whisper ({WHISPER_MODEL}, local)",
++    }
+diff --git a/whatsapp-mcp-server/whatsapp.py b/whatsapp-mcp-server/whatsapp.py
+index 55ff50a..2845cc1 100644
+--- a/whatsapp-mcp-server/whatsapp.py
++++ b/whatsapp-mcp-server/whatsapp.py
+@@ -8,8 +8,78 @@ import json
+ import audio
+ 
+ MESSAGES_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'whatsapp-bridge', 'store', 'messages.db')
++# whatsmeow's own store: holds the synced address-book names and the LID <-> phone map
++WHATSAPP_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'whatsapp-bridge', 'store', 'whatsapp.db')
+ WHATSAPP_API_BASE_URL = "http://localhost:8080/api"
+ 
++_contact_name_cache: dict = {}
++
++
++def _jid_user(jid: str) -> str:
++    return jid.split('@')[0] if jid else jid
++
++
++def _alternate_jids(jid: str) -> List[str]:
++    """The same person under the other addressing scheme (LID <-> phone number)."""
++    if not jid or '@' not in jid:
++        return []
++    user, server = jid.split('@', 1)
++    try:
++        conn = sqlite3.connect(f"file:{WHATSAPP_DB_PATH}?mode=ro", uri=True)
++        cur = conn.cursor()
++        if server == 'lid':
++            cur.execute("SELECT pn FROM whatsmeow_lid_map WHERE lid = ?", (user,))
++            return [f"{r[0]}@s.whatsapp.net" for r in cur.fetchall() if r[0]]
++        if server == 's.whatsapp.net':
++            cur.execute("SELECT lid FROM whatsmeow_lid_map WHERE pn = ?", (user,))
++            return [f"{r[0]}@lid" for r in cur.fetchall() if r[0]]
++        return []
++    except sqlite3.Error:
++        return []
++    finally:
++        if 'conn' in locals():
++            conn.close()
++
++
++def contact_name(jid: str) -> Optional[str]:
++    """Saved address-book name (or profile name) for a 1:1 JID, from whatsmeow's contact store."""
++    if not jid or jid.endswith('@g.us'):
++        return None
++    if jid in _contact_name_cache:
++        return _contact_name_cache[jid]
++    name = None
++    candidates = [jid] + _alternate_jids(jid)
++    try:
++        conn = sqlite3.connect(f"file:{WHATSAPP_DB_PATH}?mode=ro", uri=True)
++        cur = conn.cursor()
++        for cand in candidates:
++            cur.execute("""
++                SELECT NULLIF(full_name, ''), NULLIF(first_name, ''), NULLIF(business_name, ''), NULLIF(push_name, '')
++                FROM whatsmeow_contacts WHERE their_jid = ?
++            """, (cand,))
++            for row in cur.fetchall():
++                name = next((v for v in row if v), None)
++                if name:
++                    break
++            if name:
++                break
++    except sqlite3.Error:
++        name = None
++    finally:
++        if 'conn' in locals():
++            conn.close()
++    name = name.strip().lstrip('‎‪').strip() if name else None
++    _contact_name_cache[jid] = name
++    return name
++
++
++def display_name(jid: str, stored: Optional[str]) -> Optional[str]:
++    """Keep a real stored chat name; replace a missing or number-only one with the contact's name."""
++    if stored and stored != _jid_user(jid) and not stored.isdigit():
++        return stored
++    return contact_name(jid) or stored
++
++
+ @dataclass
+ class Message:
+     timestamp: datetime
+@@ -21,6 +91,9 @@ class Message:
+     chat_name: Optional[str] = None
+     media_type: Optional[str] = None
+ 
++    def __post_init__(self):
++        self.chat_name = display_name(self.chat_jid, self.chat_name)
++
+ @dataclass
+ class Chat:
+     jid: str
+@@ -30,6 +103,9 @@ class Chat:
+     last_sender: Optional[str] = None
+     last_is_from_me: Optional[bool] = None
+ 
++    def __post_init__(self):
++        self.name = display_name(self.jid, self.name)
++
+     @property
+     def is_group(self) -> bool:
+         """Determine if chat is a group based on JID pattern."""
+@@ -79,10 +155,14 @@ def get_sender_name(sender_jid: str) -> str:
+             
+             result = cursor.fetchone()
+         
+-        if result and result[0]:
+-            return result[0]
+-        else:
+-            return sender_jid
++        stored = result[0] if result and result[0] else None
++        # Senders often arrive as a bare number or LID: look the name up in the contact store
++        sender_full_jid = sender_jid if '@' in sender_jid else f"{sender_jid}@s.whatsapp.net"
++        named = display_name(sender_full_jid, stored)
++        if (not named or named.isdigit()) and '@' not in sender_jid:
++            # a bare user part can also be a LID
++            named = contact_name(f"{sender_jid}@lid") or named
++        return named or sender_jid
+         
+     except sqlite3.Error as e:
+         print(f"Database error while getting sender name: {e}")
+@@ -350,9 +430,15 @@ def list_chats(
+         params = []
+         
+         if query:
+-            where_clauses.append("(LOWER(chats.name) LIKE LOWER(?) OR chats.jid LIKE ?)")
++            # Chats whose name lives only in the address book: match them by JID too
++            book_jids = [c.jid for c in search_contacts(query)]
++            clause = "(LOWER(chats.name) LIKE LOWER(?) OR chats.jid LIKE ?"
+             params.extend([f"%{query}%", f"%{query}%"])
+-            
++            if book_jids:
++                clause += " OR chats.jid IN (" + ",".join("?" * len(book_jids)) + ")"
++                params.extend(book_jids)
++            where_clauses.append(clause + ")")
++
+         if where_clauses:
+             query_parts.append("WHERE " + " AND ".join(where_clauses))
+             
+@@ -414,15 +500,45 @@ def search_contacts(query: str) -> List[Contact]:
+         contacts = cursor.fetchall()
+         
+         result = []
++        seen = set()
+         for contact_data in contacts:
+             contact = Contact(
+                 phone_number=contact_data[0].split('@')[0],
+-                name=contact_data[1],
++                name=display_name(contact_data[0], contact_data[1]),
+                 jid=contact_data[0]
+             )
+             result.append(contact)
+-            
+-        return result
++            seen.add(contact_data[0])
++
++        # Also search the synced address book, which holds most real names
++        chat_jids = {row[0] for row in cursor.execute("SELECT jid FROM chats").fetchall()}
++        try:
++            wconn = sqlite3.connect(f"file:{WHATSAPP_DB_PATH}?mode=ro", uri=True)
++            wcur = wconn.cursor()
++            wcur.execute("""
++                SELECT DISTINCT their_jid
++                FROM whatsmeow_contacts
++                WHERE LOWER(COALESCE(full_name,'') || ' ' || COALESCE(first_name,'') || ' ' ||
++                            COALESCE(push_name,'') || ' ' || COALESCE(business_name,'') || ' ' || their_jid)
++                      LIKE LOWER(?)
++                  AND their_jid NOT LIKE '%@g.us'
++                LIMIT 50
++            """, (search_pattern,))
++            book = [r[0] for r in wcur.fetchall()]
++            wconn.close()
++        except sqlite3.Error:
++            book = []
++        for jid in book:
++            # Prefer the JID that actually has a chat (LID or phone form)
++            forms = [jid] + _alternate_jids(jid)
++            chat_jid = next((f for f in forms if f in chat_jids), jid)
++            if chat_jid in seen:
++                continue
++            seen.add(chat_jid)
++            phone = next((_jid_user(f) for f in forms if f.endswith('@s.whatsapp.net')), _jid_user(jid))
++            result.append(Contact(phone_number=phone, name=contact_name(chat_jid), jid=chat_jid))
++
++        return result[:50]
+         
+     except sqlite3.Error as e:
+         print(f"Database error: {e}")

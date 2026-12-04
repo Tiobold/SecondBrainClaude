@@ -362,6 +362,17 @@ skills are append-only and `weekly-wrap-up` only ever *drafts* the Slack
 message, so the worst a misfire can do is add a section to a note. Test
 each one by running it by hand once before scheduling it.
 
+#### Personal sync: WhatsApp, Telegram, Gmail, Calendar
+
+A separate, personal Claude Code instance can run a nightly unattended sync of
+WhatsApp and Telegram 1:1 chats, personal Gmail and Calendar into the vault,
+with voice notes transcribed and photos read **locally**. Setup, the headless
+prompt and the lessons learned are in
+[`integrations/personal-sync/`](integrations/personal-sync/README.md); the
+WhatsApp and Telegram MCP patches it relies on are in
+[`integrations/whatsapp-mcp/`](integrations/whatsapp-mcp/README.md) and
+[`integrations/telegram-mcp/`](integrations/telegram-mcp/README.md).
+
 ### Leadership second brain (team of leaders, Confluence)
 
 For a small leadership team that wants a shared layer on top of everyone's
@@ -414,6 +425,10 @@ write a brief. Four skills (`lt-setup`, `lt-contribute`, `lt-brief`,
 │   │   └── decisions-log.md
 │   └── CLAUDE.md.example              # copied to the vault root as CLAUDE.md
 ├── config/claude_desktop_config.example.json
+├── integrations/                      # personal sync + WhatsApp/Telegram MCP patches
+│   ├── personal-sync/                 # nightly unattended sync (prompt, run.sh, setup.sh)
+│   ├── whatsapp-mcp/                  # names, local voice transcription, images, 403 fix
+│   └── telegram-mcp/                  # local whisper setup
 ├── .claude/skills/                    # Claude Code skills for this vault
 │   ├── md-confluence/SKILL.md         # push/pull notes <-> Confluence pages
 │   ├── md-jira/SKILL.md               # push/pull notes <-> Jira issues
